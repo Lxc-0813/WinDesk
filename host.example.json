@@ -1,0 +1,10 @@
+{
+  "name": "WIN-DEV",
+  "user": "developer",
+  "address": "10.0.0.42",
+  "known_host": "10.0.0.42",
+  "host_fingerprint": "SHA256:REPLACE_WITH_WINDOWS_ED25519_FINGERPRINT",
+  "mac_fingerprint": "SHA256:REPLACE_WITH_MAC_ED25519_FINGERPRINT",
+  "project": "C:\\Projects\\AI-Worker",
+  "codex": "C:\\Tools\\codex.cmd"
+}

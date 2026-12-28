@@ -1,0 +1,71 @@
+import json, tempfile, subprocess as sp, time, shutil, os
+from pathlib import Path
+base = Path.cwd()
+tmp = tempfile.TemporaryDirectory()
+h = Path(tmp.name)
+for f in ('desk.py', 'mock.py'):
+    shutil.copy(f, h)
+(h / 'ssh.zsh').write_text('exec /usr/bin/python3 -I "${0:h}/mock.py"')
+shutil.copy('host.example.json', h / 'host.json')
+cwd = 'C:\\Projects\\AI-Worker'
+
+def call(op, project='main', path=cwd, **args):
+    req = dict(op=op, project=project, path=path, **args)
+    res = sp.run(['/usr/bin/python3', '-I', str(h / 'desk.py')], input=json.dumps(req).encode(), capture_output=True, env={**os.environ, 'HOME': str(h)})
+    assert res.returncode == 0, res.stderr
+    return json.loads(res.stdout)
+
+def read(j, pid='main'):
+    path = h / '.local/share/win-worker' / ('activity' if pid == 'main' else 'windesk/' + pid) / 'runs' / (j + '.json')
+    for _ in range(60):
+        a = json.loads(path.read_text())
+        if a['status'] != 'pending':
+            return a
+        time.sleep(0.12)
+    raise Exception('no reply')
+assert call('ping') == {'ok': True}
+assert call('browse', directory=cwd)['folders'] == ['中文目录']
+j = call('start', task='中文 $ test', mode='read')['id']
+a = read(j)
+print(a['reply'])
+assert a['status'] == 'returned'
+t = a['thread_id']
+assert t == call('history')['rows'][0]['id']
+b = call('turns', thread=t)
+assert b['turns'][0]['events'][0]['text'] == '中文 $ test'
+assert 'PRIVATE_SAMPLE' not in json.dumps(a)
+assert read(call('start', task='接着来', mode='write', thread=t)['id'])['reply'] == '答复2'
+j = call('start', task='slow', mode='read', thread=t)['id']
+time.sleep(0.6)
+assert 'error' in call('start', task='conflict', mode='write', thread=t)
+call('stop', id=j)
+assert read(j)['status'] == 'interrupted'
+pid = 'd9b6360e-0a9d-4794-841d-afcdfa8830ce'
+x = call('start', project=pid, path='D:\\课题 1', task='test', mode='read', effort='medium')['id']
+assert read(x, pid)['status'] == 'returned'
+assert 'error' in call('start', task='test', mode='write', path='D:\\', project=pid)
+print('mock passed')
+
+# Validate the pairing template without SSH, user credentials or the real host.
+import build
+paired = json.loads(Path("host.example.json").read_bytes())
+for field in ("mac_fingerprint", "host_fingerprint"):
+    paired[field] = "SHA256:" + "A" * 43
+example = h / "pairing.json"
+example.write_text(json.dumps(paired))
+assert build.config(example) == paired
+for key, value in [
+    ("address", "10.0.0.256"),
+    ("user", "-invalid"),
+    ("project", "C:\\"),
+    ("codex", "C:\\Tools\\codex.cmd & echo bad"),
+    ("mac_fingerprint", "SHA256:REPLACE_ME"),
+    ("extra", "unexpected"),
+]:
+    example.write_text(json.dumps({**paired, key: value}))
+    try:
+        build.config(example)
+    except ValueError:
+        continue
+    raise AssertionError(key)
+print("config passed")
