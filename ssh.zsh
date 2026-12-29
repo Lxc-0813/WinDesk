@@ -24,6 +24,32 @@ remote() {
     -o "UserKnownHostsFile=$scratch/hosts" -o GlobalKnownHostsFile=/dev/null \
     -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 -o UpdateHostKeys=no \
     -o ConnectTimeout=8 -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \
-    "$WINDESK_USER@$ip" "$1"
+    "${extra[@]}" "$WINDESK_USER@$ip" "$1"
 }
-remote "$WINDESK_CODEX app-server --listen stdio://"
+typeset -a extra
+extra=()
+if [[ "${1:-}" == route ]]; then
+  local_port=${2:?}
+  [[ "$local_port" == <1024-65535> ]] || fail '端口错误。'
+  probe=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/route.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
+  route=$(remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $probe" </dev/null | tr -d '\r') || exit 1
+  if [[ "$route" == NO_ROUTE || "$route" == NO_LISTENER ]]; then
+    print -r -- "$route"
+    exit 1
+  fi
+  [[ "$route" =~ '^ROUTE ([0-9]{2,5}) ([a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,119})$' ]] || exit 1
+  remote_port=$match[1]
+  model=$match[2]
+  [[ "$remote_port" == <1024-65535> ]] || exit 1
+  extra=(-o ExitOnForwardFailure=yes -L "127.0.0.1:$local_port:127.0.0.1:$remote_port")
+  hold=$(print -rn -- "[Console]::WriteLine('READY $model'); [void][Console]::ReadLine()" | /usr/bin/iconv -f UTF-8 -t UTF-16LE | /usr/bin/base64 | tr -d '\n') || exit 1
+  remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $hold"
+elif [[ "${1:-}" == resident-setup ]]; then
+  setup=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/resident-setup.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
+  remote "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $setup"
+elif [[ "${1:-}" == resident ]]; then
+  relay=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/resident-relay.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
+  remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $relay"
+else
+  remote "$WINDESK_CODEX app-server --listen stdio://"
+fi

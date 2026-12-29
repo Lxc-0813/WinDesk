@@ -21,3 +21,6 @@ __pycache__/
 activity/
 runs/
 client.*/
+/work/
+/outputs/
+/state/

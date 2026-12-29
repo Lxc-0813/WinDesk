@@ -64,6 +64,70 @@ struct Input: NSViewRepresentable {
     }
   }
 }
+final class Answers: ObservableObject {
+  @Published var values = [String: String]()
+}
+struct PromptCard: View {
+  @ObservedObject var s: Desk
+  let q: Question
+  @StateObject var state = Answers()
+  var ready: Bool {
+    q.fields.allSatisfy {
+      !(state.values[$0.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack {
+        Label(s.project.device + " 正在等你回答", systemImage: "questionmark.bubble").font(.headline)
+        Spacer()
+        Button("停止任务") { s.confirmStop = true }.disabled(s.sending)
+      }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 10) {
+          ForEach(q.fields) { field in
+            Text(verbatim: field.question).font(.body).fixedSize(horizontal: false, vertical: true)
+            ForEach(field.options.indices, id: \.self) { i in
+              let opt = field.options[i]
+              Button {
+                state.values[field.id] = opt.label
+              } label: {
+                HStack(alignment: .top) {
+                  Image(
+                    systemName: state.values[field.id] == opt.label
+                      ? "checkmark.circle.fill" : "circle"
+                  ).foregroundStyle(teal)
+                  VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: opt.label).fontWeight(.medium)
+                    if !opt.description.isEmpty {
+                      Text(verbatim: opt.description).font(.callout).foregroundStyle(.secondary)
+                    }
+                  }.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                  Spacer()
+                }.padding(8).frame(maxWidth: .infinity, alignment: .leading).contentShape(
+                  Rectangle())
+              }.buttonStyle(Hover(active: state.values[field.id] == opt.label))
+            }
+            if field.other {
+              TextField(
+                "输入你的回答",
+                text: Binding(
+                  get: { state.values[field.id] ?? "" }, set: { state.values[field.id] = $0 })
+              ).textFieldStyle(.roundedBorder)
+            }
+          }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 7)
+      }.frame(height: 200).disabled(s.sending)
+      HStack {
+        Text("提交给当前任务 · 请勿填写密码或密钥").font(.caption).foregroundStyle(.secondary)
+        Spacer()
+        Button(s.sending ? "提交中…" : "提交回答") { s.live(q, answers: state.values) }
+          .buttonStyle(.borderedProminent).tint(teal).disabled(!ready || s.sending)
+      }
+    }.padding(15).background(teal.opacity(0.05), in: RoundedRectangle(cornerRadius: 15))
+      .frame(maxWidth: 785).padding(.horizontal, 29).padding(.bottom, 14)
+  }
+}
 struct Composer: View {
   @ObservedObject var s: Desk
   let levels = ["", "low", "medium", "high", "xhigh"]
@@ -82,8 +146,11 @@ struct Composer: View {
       VStack(spacing: 8) {
         ZStack(alignment: .topLeading) {
           if s.draft.isEmpty {
-            Text("给 Windows 发送消息…").font(.system(size: 15)).foregroundStyle(.tertiary)
-              .allowsHitTesting(false)
+            Text(s.canSteer ? "向当前任务补充消息…" : "给 " + s.project.device + " 发送消息…").font(
+              .system(size: 15)
+            )
+            .foregroundStyle(.tertiary)
+            .allowsHitTesting(false)
           }
           Input(s: s)
         }.frame(height: 64)
@@ -98,7 +165,7 @@ struct Composer: View {
             }
             Image(systemName: "chevron.down").font(.caption2)
           }.fixedSize().foregroundStyle(s.writable ? Color.orange : Color.primary).help(
-            "仅在需要编辑 Windows 文件时开启项目可写"
+            "仅在需要编辑项目文件时开启项目可写"
           ).disabled(s.inFlight)
           Menu {
             ForEach(levels.indices, id: \.self) { i in Button(names[i]) { s.effort = levels[i] } }
@@ -110,15 +177,27 @@ struct Composer: View {
             }
             Image(systemName: "chevron.down").font(.caption2)
           }.fixedSize().foregroundStyle(.secondary).disabled(s.inFlight)
+          if !s.project.isMac {
+            Menu {
+              Button("Windows 常驻执行") { s.resident = true }
+              Button("SSH 会话执行，断线可能中止") { s.resident = false }
+            } label: {
+              Label(s.resident ? "常驻执行" : "SSH 执行", systemImage: "server.rack")
+            }.fixedSize().disabled(s.inFlight)
+          }
           Spacer(minLength: 0)
           Text(s.latest.flatMap { $0.model.isEmpty ? nil : $0.model } ?? "CC Switch").font(.caption)
             .foregroundStyle(.secondary).lineLimit(1)
           if s.busy {
+            if s.canSteer {
+              Button("补充发送") { s.send() }.buttonStyle(.borderedProminent).tint(teal)
+                .disabled(!s.canSend).help("将消息补充到正在运行的这一轮")
+            }
             Button {
               s.confirmStop = true
             } label: {
               Image(systemName: "stop.circle.fill").font(.system(size: 32))
-            }.buttonStyle(.plain).help("停止 Windows 任务").disabled(s.stopID == s.latest?.job_id)
+            }.buttonStyle(.plain).help("停止当前任务").disabled(s.stopID == s.latest?.job_id)
           } else {
             Button {
               s.send()
@@ -137,7 +216,12 @@ struct Composer: View {
         Label(s.project.path, systemImage: "folder").lineLimit(1).truncationMode(.middle).help(
           s.project.path)
         Spacer()
-        Text("↩ 发送    ⇧↩ 换行").fixedSize()
+        Text(
+          s.lostJob != nil
+            ? "重连期间可编辑草稿"
+            : s.busy && !s.canSteer ? "本轮结束后可发送" : s.canSteer ? "↩ 补充发送    ⇧↩ 换行" : "↩ 发送    ⇧↩ 换行"
+        )
+        .fixedSize()
       }.foregroundStyle(.secondary).font(.caption).padding(.horizontal, 8)
     }.frame(maxWidth: 785).padding(.horizontal, 29).padding(.bottom, 15)
   }
@@ -153,7 +237,7 @@ struct Timeline: View {
           } else if !s.moreTurns.isEmpty {
             Button("载入更早的消息") { s.fetchTurns(more: true) }.buttonStyle(.plain).foregroundStyle(teal)
           }
-          ForEach(s.turns) { t in TurnBlock(t: t).id(t.id) }
+          ForEach(s.turns) { t in TurnBlock(s: s, t: t).id(t.id) }
           Color.clear.frame(height: 1).id("bottom")
         }.frame(maxWidth: 765).padding(.horizontal, 32).padding(.top, 23).frame(maxWidth: .infinity)
       }.onChange(of: s.redraw, initial: true) { _, _ in
@@ -187,11 +271,45 @@ struct Panel: View {
           s.sync(s.project)
         } label: {
           Label("同步历史", systemImage: "arrow.triangle.2.circlepath").font(.callout).padding(7)
-        }.buttonStyle(Hover()).foregroundStyle(.secondary).help("读取此目录的 Windows Codex 历史").disabled(
+        }.buttonStyle(Hover()).foregroundStyle(.secondary).help("读取此目录的 Codex 历史").disabled(
           s.syncing)
         Mini(icon: "square.and.pencil", tip: "新对话") { s.newChat() }
       }.padding(.horizontal, 19).frame(height: 55)
       Divider()
+      if s.project.isMac {
+        HStack(spacing: 8) {
+          Label("Mac 执行", systemImage: "laptopcomputer").foregroundStyle(teal)
+          Text("·  " + s.macStatus).foregroundStyle(.secondary)
+          Spacer()
+          Button(s.checkingMac ? "检查中…" : "测试 Windows 路由") { s.checkMacRoute() }
+            .disabled(s.checkingMac || s.inFlight).help("检查独立凭据和 SSH 隧道，不调用模型")
+        }.font(.callout).padding(.horizontal, 20).padding(.vertical, 8).background(
+          teal.opacity(0.065))
+      }
+      if !s.project.isMac, let job = s.latest, job.instance != nil {
+        HStack {
+          Label("Windows 常驻任务", systemImage: "server.rack").foregroundStyle(teal)
+          Text(job.busy ? (s.serviceStatus[job.job_id] ?? job.stage) : job.stage)
+            .foregroundStyle(.secondary).lineLimit(2)
+          Spacer()
+        }.font(.callout).padding(.horizontal, 20).padding(.vertical, 8)
+      }
+      if s.lostJob != nil {
+        HStack(spacing: 10) {
+          if s.recovering {
+            ProgressView().controlSize(.small)
+          } else {
+            Image(systemName: "arrow.triangle.2.circlepath")
+          }
+          Text(verbatim: s.recoveryText.isEmpty ? "连接中断，等待重连…" : s.recoveryText)
+            .font(.callout).textSelection(.enabled).lineLimit(3)
+          Spacer()
+          if s.canConfirm {
+            Button("继续原对话") { s.confirmResume = true }.disabled(s.recovering)
+          }
+          Button("重新连接") { s.reconnect() }.disabled(s.recovering)
+        }.padding(.horizontal, 17).padding(.vertical, 9).background(teal.opacity(0.09))
+      }
       if !s.notice.isEmpty {
         HStack {
           Text(verbatim: s.notice).textSelection(.enabled).font(.callout)
@@ -200,7 +318,7 @@ struct Panel: View {
         }.padding(.horizontal, 17).padding(.vertical, 7).background(Color.orange.opacity(0.1))
       }
       if s.selected.isEmpty { Welcome(s: s) } else { Timeline(s: s).id(s.selected) }
-      Composer(s: s)
+      if let q = s.prompt { PromptCard(s: s, q: q).id(q.token) } else { Composer(s: s) }
     }.frame(minWidth: 570, maxWidth: .infinity, maxHeight: .infinity).background(
       Color(nsColor: .textBackgroundColor))
   }
@@ -293,7 +411,8 @@ struct Sheet: View {
       Text("连接时会核对已配对的主机和 Mac 公钥。地址只对 WinDesk 生效。模型和 API 由 Windows 端的 CC Switch 提供。")
         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       Divider()
-      Text("文件保留在 Windows 目录中。此 Mac 会缓存任务、回复和命令输出。新打开的对话默认只读。").foregroundStyle(.secondary)
+      Text("Mac 项目在本机独立进程中执行，需 Windows CC Switch 开启 Codex 本地路由。Windows 项目仍在远端执行。新打开的对话默认只读。")
+        .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
       HStack {
         cancel
@@ -347,12 +466,18 @@ struct Root: View {
       if s.side { Side(s: s) }
       Panel(s: s)
     }.frame(minWidth: 850, minHeight: 580)
-      .onAppear { s.ping() }
-      .onReceive(clock) { _ in s.refresh() }
+      .onAppear { s.openWindow() }
+      .onReceive(clock) { _ in s.tick() }
       .sheet(isPresented: Binding(get: { !s.modal.isEmpty }, set: { if !$0 { s.modal = "" } })) {
         Sheet(s: s)
       }
-      .confirmationDialog("停止当前 Windows 任务？", isPresented: $s.confirmStop) {
+      .confirmationDialog("已确认上一轮停止？", isPresented: $s.confirmResume) {
+        Button("已核对，继续原对话") { s.acceptUnverified() }
+        Button("继续等待", role: .cancel) {}
+      } message: {
+        Text("请先检查执行设备上的进程和文件，避免重复修改。继续只会解锁输入，不会重新派发旧任务。")
+      }
+      .confirmationDialog("停止当前任务？", isPresented: $s.confirmStop) {
         Button("请求停止", role: .destructive) { s.stop() }
         Button("继续运行", role: .cancel) {}
       } message: {

@@ -51,7 +51,7 @@ def build(settings, work):
     binary = app / "Contents/MacOS/WinDesk"
     resources.mkdir(parents=True)
     binary.parent.mkdir()
-    for name in ("desk.py", "ssh.zsh", "AppIcon.icns"):
+    for name in ("desk.py", "macenv.py", "route.ps1", "resident-relay.ps1", "ssh.zsh", "AppIcon.icns"):
         shutil.copyfile(ROOT / name, resources / name)
     (resources / "host.json").write_text(json.dumps(settings, ensure_ascii=False))
     info = dict(
@@ -60,8 +60,8 @@ def build(settings, work):
         CFBundleDisplayName="WinDesk",
         CFBundleExecutable="WinDesk",
         CFBundlePackageType="APPL",
-        CFBundleShortVersionString="1.0.0",
-        CFBundleVersion="1",
+        CFBundleShortVersionString="2.1.0",
+        CFBundleVersion="5",
         NSHighResolutionCapable=True,
         NSPrincipalClass="NSApplication",
         NSLocalNetworkUsageDescription="通过 SSH 连接已配对的 Windows，查看项目并运行 Codex。",
@@ -83,6 +83,9 @@ def build(settings, work):
         for f in sorted(app.rglob("*")):
             if f.is_file():
                 z.write(f, f.relative_to(work))
+    with zipfile.ZipFile(BUILD / "WinDesk-Resident.zip", "w", zipfile.ZIP_DEFLATED) as worker:
+        for name in ("desk.py", "resident.py", "install-resident.ps1", "RESIDENT.md"):
+            worker.write(ROOT / name, name)
     raw = archive.read_bytes()
     header = (ROOT / "install.zsh").read_text().replace("@@HASH@@", hashlib.sha256(raw).hexdigest())
     installer = work / "InstallWinDesk.command"

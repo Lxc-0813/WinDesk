@@ -72,7 +72,9 @@ struct Side: View {
           s.choose(p)
         } label: {
           HStack(spacing: 7) {
-            Image(systemName: s.project == p ? "folder.fill" : "folder").foregroundStyle(
+            Image(
+              systemName: p.isMac ? "laptopcomputer" : s.project == p ? "folder.fill" : "folder"
+            ).foregroundStyle(
               s.project == p ? teal : Color.secondary)
             Text(p.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
             Spacer(minLength: 0)
@@ -81,9 +83,12 @@ struct Side: View {
         Mini(icon: "square.and.pencil", tip: "在此项目中新建对话") { s.choose(p) }
       }.contextMenu {
         Button("新建对话") { s.choose(p) }
-        Button("载入 Windows 历史") { s.sync(p) }
-        Button("复制 Windows 路径") { copyText(p.path) }
-        if p.id != "main" {
+        Button(p.isMac ? "载入 Mac 独立历史" : "载入 Windows 历史") { s.sync(p) }
+        Button(p.isMac ? "复制 Mac 路径" : "复制 Windows 路径") { copyText(p.path) }
+        if p.id != "main"
+          && p.path
+            != home.appendingPathComponent("Library/Application Support/WinDesk/Workspace").path
+        {
           Button("从侧栏移除（保留文件和历史）") {
             if p == s.project { s.choose(initial) }
             s.prefs.projects.removeAll { $0.id == p.id }
@@ -123,7 +128,8 @@ struct Side: View {
             }
         }
         if items.isEmpty && s.search.isEmpty {
-          Button("载入 Windows 历史") { s.sync(p) }.buttonStyle(.plain).foregroundStyle(.secondary)
+          Button(p.isMac ? "载入 Mac 独立历史" : "载入 Windows 历史") { s.sync(p) }.buttonStyle(.plain)
+            .foregroundStyle(.secondary)
             .font(.caption).padding(.leading, 31).padding(.vertical, 4)
         }
         if !(s.moreRows[p.id] ?? "").isEmpty {
@@ -168,11 +174,24 @@ struct Side: View {
       HStack {
         Text("项目").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
         Spacer()
+        if s.checkingMac { ProgressView().controlSize(.small) }
+        Mini(icon: "laptopcomputer", tip: "添加 Mac 文件夹") { s.pickMac() }.disabled(
+          s.checkingMac || s.sending)
         Mini(icon: "folder.badge.plus", tip: "添加 Windows 文件夹") { s.modal = "add" }
       }.padding(.leading, 7).padding(.bottom, -9)
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 3) {
-          ForEach(s.prefs.projects) { p in section(p) }
+          Text("本机 Mac").font(.caption).foregroundStyle(.secondary).padding(.leading, 8)
+          ForEach(s.prefs.projects.filter { $0.isMac }) { p in section(p) }
+          Button {
+            s.pickMac()
+          } label: {
+            Label("添加 Mac 文件夹", systemImage: "plus").font(.callout).foregroundStyle(teal)
+              .padding(.horizontal, 9).padding(.vertical, 6)
+          }.buttonStyle(Hover()).disabled(s.checkingMac || s.sending)
+          Divider().padding(.vertical, 6)
+          Text("远程 Windows").font(.caption).foregroundStyle(.secondary).padding(.leading, 8)
+          ForEach(s.prefs.projects.filter { !$0.isMac }) { p in section(p) }
           if !s.search.isEmpty && s.prefs.projects.allSatisfy({ rows($0).isEmpty }) {
             Text("没有匹配的对话").foregroundStyle(.secondary).padding(.leading, 12)
           }
@@ -292,6 +311,7 @@ struct ActionRow: View {
   }
 }
 struct TurnBlock: View {
+  @ObservedObject var s: Desk
   let t: Transcript
   var body: some View {
     VStack(alignment: .leading, spacing: 15) {
@@ -308,12 +328,43 @@ struct TurnBlock: View {
             HStack(alignment: .top, spacing: 11) {
               Mark(size: 26)
               VStack(alignment: .leading, spacing: 7) {
-                if !e.text.isEmpty { RichText(text: e.text) }
+                if e.state != "running", let list = SuggestedReplies(e.text) {
+                  RichText(text: list.body)
+                  ForEach(list.labels, id: \.self) { label in
+                    Button {
+                      s.useChoice(label, among: list.labels)
+                    } label: {
+                      HStack(spacing: 9) {
+                        Image(systemName: s.draft == label ? "checkmark.circle.fill" : "circle")
+                          .foregroundStyle(teal)
+                        Text(verbatim: label).multilineTextAlignment(.leading).fixedSize(
+                          horizontal: false, vertical: true)
+                        Spacer()
+                        Image(systemName: "arrow.down.left").foregroundStyle(.secondary)
+                      }.padding(10).contentShape(Rectangle())
+                        .background(
+                          teal.opacity(s.draft == label ? 0.12 : 0.045),
+                          in: RoundedRectangle(cornerRadius: 10))
+                    }.buttonStyle(Hover()).disabled(s.sending || s.prompt != nil).help(
+                      "填入输入框，不会自动发送")
+                  }
+                  Text("点选后可编辑，按回车发送").font(.caption).foregroundStyle(.secondary)
+                } else if !e.text.isEmpty {
+                  RichText(text: e.text)
+                }
                 if e.state != "running" {
                   Mini(icon: "doc.on.doc", tip: "复制回复") { copyText(e.text) }
                 }
               }.frame(maxWidth: .infinity, alignment: .leading)
             }
+          } else if e.kind == "browserError" {
+            VStack(alignment: .leading, spacing: 7) {
+              Label(e.text, systemImage: "globe.badge.chevron.backward")
+                .foregroundStyle(.orange).textSelection(.enabled)
+              Button("改用网页搜索 · 填入草稿") {
+                s.useChoice("请只继续上次未完成的公开资料查询，优先使用可用的网页搜索。若无法访问，请说明限制，不要重复已执行的操作。", among: [])
+              }.buttonStyle(.link).disabled(s.sending || s.prompt != nil)
+            }.padding(.leading, 37)
           } else if e.kind == "error" {
             Label(e.text.isEmpty ? e.label : e.text, systemImage: "exclamationmark.triangle")
               .foregroundStyle(.orange).textSelection(.enabled)
@@ -331,9 +382,16 @@ struct Welcome: View {
     VStack(spacing: 17) {
       Spacer()
       Mark(size: 54)
-      Text("在 Windows 上开始工作").font(.system(size: 26, weight: .semibold))
+      Text(s.project.isMac ? "在这台 Mac 上工作" : "在 Windows 上开始工作").font(
+        .system(size: 26, weight: .semibold))
       Label(s.project.path, systemImage: "folder").font(.system(size: 13, design: .monospaced))
         .foregroundStyle(.secondary).textSelection(.enabled)
+      if s.project.isMac {
+        Text("文件与命令在 Mac 上处理。任务内容会经 Windows 转给 API 供应商。\n独立历史与凭据，不使用 Mac 的 ChatGPT 账号。")
+          .multilineTextAlignment(.center).font(.callout).foregroundStyle(.secondary).lineSpacing(4)
+        Button("在 Finder 中打开项目") { NSWorkspace.shared.open(URL(fileURLWithPath: s.project.path)) }
+          .buttonStyle(.link)
+      }
       HStack(spacing: 10) {
         Button {
           s.draft = "请列出当前项目的主要文件，概括它的用途和目录结构。"
@@ -348,7 +406,10 @@ struct Welcome: View {
           Label("检查改动", systemImage: "arrow.triangle.branch").padding(11)
         }
         Button {
-          s.draft = "请检查这台 Windows 电脑的 CPU、GPU、可用内存和 Python 环境。"
+          s.draft =
+            s.project.isMac
+            ? "只读执行 uname -s 和 pwd，报告系统与当前目录，不读取其他文件。"
+            : "请检查这台 Windows 电脑的 CPU、GPU、可用内存和 Python 环境。"
           s.focus += 1
         } label: {
           Label("检查环境", systemImage: "cpu").padding(11)

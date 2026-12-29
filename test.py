@@ -46,6 +46,28 @@ assert read(x, pid)['status'] == 'returned'
 assert 'error' in call('start', task='test', mode='write', path='D:\\', project=pid)
 print('mock passed')
 
+for task, result, status in [
+    ('drop', 'completed', 'returned'), ('drop-before-ack', 'completed', 'returned'),
+    ('drop-failed', 'failed', 'failed'), ('drop-interrupt','interrupted','interrupted'),
+    ('drop-running','inProgress','unknown'), ('drop-mismatch','missing','unknown')]:
+    jid = call('start', task=task, mode='write')['id']
+    lost = read(jid)
+    assert lost['status'] == 'unknown'
+    tid = lost['thread_id']
+    assert 'error' in call('recover', id=jid, thread=t)
+    assert read(jid)['status'] == 'unknown'
+    recovered = call('recover', id=jid, thread=tid)
+    assert recovered['resolution'] == result, recovered
+    final = read(jid)
+    assert final['status'] == status
+    if status != 'unknown':
+        assert final['turn_id'] == recovered['matched'] and final['thread_id'] == tid
+        assert final['reply'].endswith("接回测试")
+        assert not any(e['label']=='连接中断，结果未知' for e in final['events'])
+        assert 'error' in call('recover',id=jid,thread=tid)
+    assert json.loads((h/'.local/share/win-worker/activity/ids.json').read_text())[tid] == [task]
+print('recovery passed')
+
 # Validate the pairing template without SSH, user credentials or the real host.
 import build
 paired = json.loads(Path("host.example.json").read_bytes())
