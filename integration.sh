@@ -13,12 +13,12 @@ cleanup() {
 trap cleanup EXIT
 app="$d/Test.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
-cp desk.py macenv.py "$app/Resources/"
+cp desk.py macenv.py common.py hosts.py files_git.py governance.py ecosystem.py automation.py memory.py agents.py orchestrator.py companion.py "$app/Resources/"
 cp host.example.json "$app/Resources/host.json"
 cp mock.py "$app/Resources/mock.py"
 echo 'exec /usr/bin/python3 -I "${0:h}/mock.py"' > "$app/Resources/ssh.zsh"
 mkdir "$d/worker"
-cp desk.py resident.py mock.py "$d/worker/"
+cp desk.py common.py resident.py governance.py mock.py "$d/worker/"
 cp host.example.json "$d/worker/host.json"
 cp "$app/Resources/ssh.zsh" "$d/worker/"
 cat > "$app/Resources/ssh.zsh" <<'RELAY'
@@ -134,13 +134,13 @@ import AppKit
         online.draft="常驻测试"
         online.send()
         waitFor("resident accepted"){online.latest?.instance != nil && !online.sending}
-        let job=online.latest!.job_id
+        let residentJob=online.latest!.job_id
         Thread.sleep(forTimeInterval:3)
         let reopened=Desk()
         reopened.openWindow()
         waitFor("resident restore after reopen"){
             reopened.tick()
-            return reopened.latest?.job_id==job && reopened.latest?.status=="returned"
+            return reopened.latest?.job_id==residentJob && reopened.latest?.status=="returned"
         }
         precondition(reopened.turns.last?.events.contains(where:{$0.text=="答复1"})==true)
         print("PASS")

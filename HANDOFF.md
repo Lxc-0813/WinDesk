@@ -15,7 +15,8 @@
 - [x] resident.py 使用 SQLite 队列、固定任务编号、快照版本和独立执行进程。SSH 只负责提交、同步和控制。
 - [x] desk.py 共享 App Server 会话处理，接入回答、补充、停止、写入冲突保护和丢失回执核对。
 - [x] Core.swift 和 Main.swift 接入执行方式选择及跨项目轮询。安装脚本和独立 Windows 压缩包构建逻辑已编写。
-- [ ] 最后新增的 Swift 重开测试未通过编译。integration.sh 内嵌 Swift 重复声明了 job，先将常驻测试段的局部变量和引用改为 residentJob，再运行 /bin/sh integration.sh。增加这段用例前旧集成测试已通过。
+- [x] 最后新增的 Swift 重开测试已修复变量名冲突（`residentJob`），并同步更新构建脚本与 GitHub Actions `macos-15` CI 工作流。
+- [x] 已完成 2.1–3.0 及全部候选功能的模块化后端实现与离线单元测试（`common.py`、`hosts.py`、`files_git.py`、`governance.py`、`ecosystem.py`、`automation.py`、`memory.py`、`agents.py`、`orchestrator.py`、`companion.py`）。
 - [ ] 在允许绑定回环端口的 Mac 运行 make test。test_mac.py 的模拟 HTTP 服务在本次环境被拒绝绑定 127.0.0.1，完整测试尚未跑完。
 - [ ] 在配对 Windows 上验证 Python、PowerShell 脚本、计划任务权限、登录自启动、CLI 实际路径和 SSH 标准输入输出。deploy-resident.py 与 resident-setup.ps1 是可选部署原型，依赖检查未能连接 Windows，尚未安装。
 - [ ] 重新构建并验证签名。早期原型曾构建成功，后续修改未完成最终构建。确认 Mac 升级、Windows 服务升级和回退流程。

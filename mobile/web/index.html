@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>WinDesk Mobile</title>
+  <style>
+    :root { --teal: #088f7d; --bg: #0f1419; --card: #182028; --text: #f3f6f8; --muted: #9aa7b2; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); }
+    header { padding: 16px; background: var(--card); border-bottom: 1px solid #26313c; display: flex; justify-content: space-between; align-items: center; }
+    main { padding: 16px; max-width: 720px; margin: 0 auto; }
+    .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    input, button { font-size: 16px; border-radius: 10px; border: 1px solid #2f3d4a; padding: 10px 12px; }
+    input { background: #10171e; color: var(--text); width: 100%; box-sizing: border-box; margin: 8px 0; }
+    button { background: var(--teal); color: white; border: none; font-weight: 600; cursor: pointer; }
+    button.danger { background: #c0392b; }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header><strong>WinDesk Mobile</strong><span class="muted" id="status">未配对</span></header>
+  <main>
+    <div id="pairView" class="card">
+      <h3>配对设备</h3>
+      <p class="muted">在 Mac 版 WinDesk 的「移动端」面板生成 6 位配对码。</p>
+      <input id="code" placeholder="输入 6 位配对码" inputmode="numeric" maxlength="6" />
+      <button onclick="pair()">配对连接</button>
+      <p id="pairErr" class="muted"></p>
+    </div>
+    <div id="tasksView" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong>任务列表</strong>
+        <button onclick="refresh()">刷新</button>
+      </div>
+      <div id="taskList"></div>
+    </div>
+  </main>
+  <script>
+    let token = localStorage.getItem('wd_token') || '';
+    function render() {
+      document.getElementById('pairView').style.display = token ? 'none' : 'block';
+      document.getElementById('tasksView').style.display = token ? 'block' : 'none';
+      document.getElementById('status').textContent = token ? '已连接' : '未配对';
+      if (token) refresh();
+    }
+    async function pair() {
+      const code = document.getElementById('code').value.trim();
+      const res = await fetch('/api/v1/pair', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ code, device_name: 'Mobile Web' }) });
+      const data = await res.json();
+      if (!res.ok) { document.getElementById('pairErr').textContent = data.error || '配对失败'; return; }
+      token = data.token;
+      localStorage.setItem('wd_token', token);
+      render();
+    }
+    async function refresh() {
+      const res = await fetch('/api/v1/tasks', { headers: { Authorization: 'Bearer ' + token } });
+      if (res.status === 401) { token = ''; localStorage.removeItem('wd_token'); render(); return; }
+      const data = await res.json();
+      const el = document.getElementById('taskList');
+      el.innerHTML = (data.tasks || []).map(t =>
+        `<div class="card"><div><strong>${t.task || t.job_id}</strong></div><div class="muted">${t.host_id} · ${t.status} · ${t.stage || ''}</div>${t.status === 'pending' ? `<button class="danger" onclick="stopTask('${t.job_id}')">停止</button>` : ''}</div>`
+      ).join('') || '<p class="muted">暂无任务</p>';
+    }
+    async function stopTask(id) {
+      await fetch(`/api/v1/tasks/${id}/stop`, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+      refresh();
+    }
+    render();
+  </script>
+</body>
+</html>

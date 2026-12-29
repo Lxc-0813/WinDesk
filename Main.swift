@@ -437,6 +437,8 @@ struct Sheet: View {
         picker
       } else if s.modal == "settings" {
         settings
+      } else if ["skills", "mcp", "automation", "memory", "collab", "hosts", "tasks", "mobile", "files", "git"].contains(s.modal) {
+        WorkbenchSheet(s: s, section: s.modal)
       } else {
         VStack(alignment: .leading, spacing: 16) {
           Text("在这台 Mac 上重命名对话").font(.headline)

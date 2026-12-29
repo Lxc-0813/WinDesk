@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feat/**]
+  pull_request:
+    branches: [main]
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell syntax checks
+        run: |
+          /bin/zsh -n ssh.zsh
+          /bin/zsh -n install.zsh
+          /bin/sh -n install-resident-linux.sh
+      - name: Run Python unit and protocol tests
+        run: |
+          /usr/bin/python3 test.py
+          /usr/bin/python3 test_resident.py
+          /usr/bin/python3 -m unittest discover -p "test_hosts.py" -v
+          /usr/bin/python3 -m unittest discover -p "test_files.py" -v
+          /usr/bin/python3 -m unittest discover -p "test_features.py" -v
+          /usr/bin/python3 -m unittest discover -p "test_ecosystem.py" -v
+          /usr/bin/python3 -m unittest discover -p "test_collab.py" -v
+          /usr/bin/python3 -m unittest discover -p "test_companion.py" -v
+      - name: Run Swift integration tests
+        run: /bin/sh integration.sh
+      - name: Build and codesign macOS app (synthetic CI config)
+        run: |
+          /usr/bin/python3 -c '
+          import json
+          cfg = json.load(open("host.example.json"))
+          cfg["host_fingerprint"] = "SHA256:" + "A"*43
+          cfg["mac_fingerprint"] = "SHA256:" + "B"*43
+          json.dump(cfg, open("/tmp/host.ci.json", "w"))
+          '
+          /usr/bin/python3 build.py --config /tmp/host.ci.json
+          test -f .build/WinDesk.zip
+          test -f .build/WinDesk-Resident.zip
+          test -f .build/InstallWinDesk.command
+      - name: Type-check iOS/iPadOS SwiftUI companion
+        run: |
+          xcrun --sdk iphonesimulator swiftc -typecheck \
+            -target arm64-apple-ios17.0-simulator \
+            mobile/WinDeskMobile/Sources/WinDeskMobile/*.swift
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PowerShell AST syntax checks
+        shell: pwsh
+        run: |
+          $files = @('route.ps1', 'resident-relay.ps1', 'install-resident.ps1', 'resident-setup.ps1', 'remote-helper.ps1')
+          foreach ($f in $files) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { throw "Syntax error in $f`: $($errors[0].Message)" }
+            Write-Host "OK: $f"
+          }
+      - name: Run cross-platform Python tests
+        run: |
+          python -m unittest discover -p "test_hosts.py" -v
+          python -m unittest discover -p "test_files.py" -v
+          python -m unittest discover -p "test_features.py" -v
+          python -m unittest discover -p "test_ecosystem.py" -v
+          python -m unittest discover -p "test_collab.py" -v
+          python -m unittest discover -p "test_companion.py" -v
