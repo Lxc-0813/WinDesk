@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   macos:
     runs-on: macos-15
@@ -43,7 +47,7 @@ jobs:
           test -f .build/InstallWinDesk.command
       - name: Type-check iOS/iPadOS SwiftUI companion
         run: |
-          xcrun --sdk iphonesimulator swiftc -typecheck \
+          xcrun --sdk iphonesimulator swiftc -typecheck -parse-as-library \
             -target arm64-apple-ios17.0-simulator \
             mobile/WinDeskMobile/Sources/WinDeskMobile/*.swift
 

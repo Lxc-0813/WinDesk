@@ -457,7 +457,11 @@ struct Sheet: View {
             s.threads.values.flatMap { $0 }.first(where: { $0.id == s.renameID })?.title ?? ""
         }
       }
-    }.textFieldStyle(.roundedBorder).padding(25).frame(width: s.modal == "add" ? 550 : 430)
+    }.textFieldStyle(.roundedBorder).padding(25).frame(
+      width: s.modal == "add"
+        ? 550
+        : ["skills", "mcp", "automation", "memory", "collab", "hosts", "tasks", "mobile", "files", "git"].contains(s.modal)
+          ? 600 : 430)
   }
 }
 struct Root: View {
