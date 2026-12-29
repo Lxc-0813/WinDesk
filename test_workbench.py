@@ -25,7 +25,7 @@ class Panels(unittest.TestCase):
         self.remote=h/'远端'
         for folder in (self.project, self.remote):
             folder.mkdir()
-        for name in 'desk workbench project_io automation companion common hosts macenv memory ecosystem'.split():
+        for name in 'desk workbench project_io automation companion common hosts macenv memory ecosystem desktop_ipc desktop_win32 desktop_browser desktop_service desktop_agent'.split():
             shutil.copy(name+'.py',h)
         shutil.copy('host.example.json',h/'host.json')
         self.primary=json.loads((h/'host.json').read_bytes())

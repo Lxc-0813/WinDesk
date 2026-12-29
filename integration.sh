@@ -77,7 +77,7 @@ cp host.example.json "$app/Resources/host.json"
 cp mock.py "$app/Resources/mock.py"
 echo 'exec /usr/bin/python3 -I "${0:h}/mock.py"' > "$app/Resources/ssh.zsh"
 mkdir "$d/worker"
-cp desk.py common.py resident.py governance.py mock.py "$d/worker/"
+cp desk.py common.py resident.py governance.py desktop_ipc.py desktop_win32.py desktop_browser.py desktop_service.py desktop_agent.py desktop-relay.ps1 mock.py "$d/worker/"
 cp host.example.json "$d/worker/host.json"
 cp "$app/Resources/ssh.zsh" "$d/worker/"
 cat > "$app/Resources/ssh.zsh" <<'RELAY'

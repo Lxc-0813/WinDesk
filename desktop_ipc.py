@@ -150,7 +150,7 @@ def _read_frame(read_fn):
 
 
 def _is_pipe(endpoint):
-    return os.name == 'nt' and str(endpoint).startswith(r'\\.\pipe\\')
+    return os.name == 'nt' and str(endpoint).startswith('\\\\.\\pipe\\')
 
 
 if os.name == 'nt':
@@ -256,10 +256,40 @@ if os.name == 'nt':
         finally:
             _kernel32.CloseHandle(tok)
 
+    def _current_appcontainer_sid_string():
+        tok = wintypes.HANDLE()
+        if not _advapi32.OpenProcessToken(_kernel32.GetCurrentProcess(), TOKEN_QUERY, ctypes.byref(tok)):
+            return None
+        try:
+            is_ac = wintypes.DWORD(0)
+            needed = wintypes.DWORD(0)
+            if not _advapi32.GetTokenInformation(tok, 29, ctypes.byref(is_ac), 4, ctypes.byref(needed)) or not is_ac.value:
+                return None
+            _advapi32.GetTokenInformation(tok, 31, None, 0, ctypes.byref(needed))
+            if needed.value == 0:
+                return None
+            buf = ctypes.create_string_buffer(needed.value)
+            if not _advapi32.GetTokenInformation(tok, 31, buf, needed.value, ctypes.byref(needed)):
+                return None
+            sid_ptr = ctypes.c_void_p.from_buffer(buf)
+            if not sid_ptr.value:
+                return None
+            sptr = wintypes.LPWSTR()
+            if not _advapi32.ConvertSidToStringSidW(sid_ptr, ctypes.byref(sptr)):
+                return None
+            try:
+                return sptr.value
+            finally:
+                _kernel32.LocalFree(sptr)
+        finally:
+            _kernel32.CloseHandle(tok)
+
     def _build_pipe_security():
         sid = _current_user_sid_string()
         owner_ace = f'(A;;GA;;;{sid})' if sid else '(A;;GA;;;OW)'
-        sddl = f'D:P{owner_ace}(A;;GA;;;SY)(A;;GA;;;BA)'
+        ac_sid = _current_appcontainer_sid_string()
+        ac_ace = f'(A;;GA;;;{ac_sid})' if ac_sid else ''
+        sddl = f'D:P{owner_ace}{ac_ace}(A;;GA;;;SY)(A;;GA;;;BA)'
         sd = ctypes.c_void_p()
         if not _advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1, ctypes.byref(sd), None):
             return None, None
@@ -329,7 +359,6 @@ class LocalIPCServer:
     def _serve_pipe(self):
         sa, sd = _build_pipe_security()
         try:
-            self._ready.set()
             while not self._stop.is_set():
                 sa_ptr = ctypes.byref(sa) if sa is not None else None
                 h = _kernel32.CreateNamedPipeW(
@@ -343,8 +372,10 @@ class LocalIPCServer:
                     sa_ptr,
                 )
                 if h == INVALID_HANDLE_VALUE or not h:
+                    self._ready.set()
                     time.sleep(0.05)
                     continue
+                self._ready.set()
                 connected = _kernel32.ConnectNamedPipe(h, None)
                 if not connected and ctypes.get_last_error() != ERROR_PIPE_CONNECTED:
                     _kernel32.CloseHandle(h)
@@ -438,7 +469,7 @@ def ipc_send_raw(endpoint, key, env, timeout=20.0):
         handle = None
         while time.monotonic() < deadline:
             h = _kernel32.CreateFileW(endpoint, GENERIC_READ | GENERIC_WRITE, 0, None, OPEN_EXISTING, 0, None)
-            if h and h != INVALID_HANDLE_VALUE:
+            if h is not None and h != INVALID_HANDLE_VALUE:
                 handle = h
                 break
             _kernel32.WaitNamedPipeW(endpoint, 250)

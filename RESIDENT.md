@@ -1,6 +1,6 @@
 # Windows 常驻执行
 
-> 预览功能。通过了本地模拟测试，仍需 Windows 真机验收。Mac 和 Windows 组件分开安装，常规 SSH 对话无需安装此服务。
+> 预览功能。通过了本地模拟测试，仍需 Windows 真机验收。Mac 和 Windows 组件分开安装，常规 SSH 对话无需安装此服务。如需远程 Windows Computer Use（Session 0 ↔ 授权本地 IPC ↔ Session 1），请另见 [桌面代理指南](DESKTOP_AGENT.md)。
 
 ## 安装
 
