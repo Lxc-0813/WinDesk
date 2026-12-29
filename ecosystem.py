@@ -291,11 +291,17 @@ def codex_mcp_args(root):
     for s in reg.get('servers', []):
         if not (s.get('enabled') and s.get('authorized')):
             continue
-        sid = s.get('id')
-        if s.get('transport') == 'stdio' and s.get('command'):
-            args.extend(['-c', f'mcp_servers.{sid}.command={json.dumps(s["command"])}'])
-            if s.get('args'):
-                args.extend(['-c', f'mcp_servers.{sid}.args={json.dumps(s["args"])}'])
-        elif s.get('transport') == 'http' and s.get('url'):
-            args.extend(['-c', f'mcp_servers.{sid}.url={json.dumps(s["url"])}'])
+        args.extend(server_args(s))
+    return args
+
+
+def server_args(s):
+    args = []
+    sid = s.get('id')
+    if s.get('transport') == 'stdio' and s.get('command'):
+        args.extend(['-c', f'mcp_servers.{sid}.command={json.dumps(s["command"])}'])
+        if s.get('args'):
+            args.extend(['-c', f'mcp_servers.{sid}.args={json.dumps(s["args"])}'])
+    elif s.get('transport') == 'http' and s.get('url'):
+        args.extend(['-c', f'mcp_servers.{sid}.url={json.dumps(s["url"])}'])
     return args

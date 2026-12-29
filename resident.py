@@ -133,7 +133,7 @@ def execute_job(jid):
         desk.transport = launch
     session = desk.Session(job)
     session.add('prompt', '任务', a['task'])
-    session.start(a['task'])
+    session.start(a['task'], a.get('context', ''))
 
 
 def supervise():

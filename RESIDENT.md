@@ -1,21 +1,21 @@
 # Windows 常驻执行
 
-> 开发暂停。以下为原型设计与待验证的安装流程，尚未在 Windows 实机部署。请先阅读 [交接清单](HANDOFF.md)。
+> 预览功能。通过了本地模拟测试，仍需 Windows 真机验收。Mac 和 Windows 组件分开安装，常规 SSH 对话无需安装此服务。
 
 ## 安装
 
 Windows 需要保持登录和唤醒，锁屏可以继续工作。请使用与 SSH 配对相同的 Windows 用户、已安装的 Python 3.9+（含 sqlite3）、Windows PowerShell 5.1、原有 Codex CLI 和供应商配置。
 
-在 Mac 运行 `make build`。只将 `.build/WinDesk-Resident.zip` 复制到 Windows，解压后在该目录打开 PowerShell。将下面两个示例路径换成已配对的 CLI 和 Windows Python 实际位置。
+在 Mac 运行 `make build`。只将 `.build/WinDeskPreview-Resident.zip` 复制到 Windows，解压后在该目录打开 PowerShell。将下面两个示例路径换成已配对的 CLI 和 Windows Python 实际位置。
 
 ```powershell
 .\install-resident.ps1 -Codex C:\Tools\codex.cmd -Python C:\Python312\python.exe
-Get-ScheduledTask -TaskName 'WinDesk Resident'
+Get-ScheduledTask -TaskName 'WinDesk Preview Resident'
 ```
 
-安装器使用当前用户的普通权限，创建登录后自动启动的计划任务，立即启动并检查状态。它不开放端口，不修改 Codex 账号或配置。服务及敏感任务数据位于 `%LOCALAPPDATA%\WinDesk\Resident`，不要上传该目录。升级前请先完成所有任务。
+安装器使用当前用户的普通权限，创建登录后自动启动的计划任务，立即启动并检查状态。它不开放端口，不修改 Codex 账号或配置。服务及敏感任务数据位于 `%LOCALAPPDATA%\WinDeskPreview\Resident`，不要上传该目录。已有同名目录或计划任务时会停止，不会覆盖原服务。
 
-Mac 使用 `.build/InstallWinDesk.command` 升级。Mac 安装包包含个人配对信息，请勿分享。Windows 项目默认「常驻执行」。服务未就绪时不会自动回退。可手动选择旧 SSH 模式，该模式断线可能中止。
+Mac 安装器为 `.build/InstallWinDeskPreview.command`。选择默认主机上的 Windows 项目，进入「工作台 → 任务总览 → 检测并启用常驻服务」。默认使用 SSH。预览版每次启动时需重新启用常驻模式，之前接收的常驻任务仍会自动核对。启用后遇到故障不会自动切换模式或重发任务。
 
 ## 运行和恢复
 
@@ -34,6 +34,6 @@ Windows 休眠、关机、注销或供应商故障可能中断任务。旧 SSH �
 如需停用，先等待所有任务结束，然后在 Windows PowerShell 执行以下命令。操作会保留本地数据。
 
 ```powershell
-Stop-ScheduledTask -TaskName 'WinDesk Resident'
-Unregister-ScheduledTask -TaskName 'WinDesk Resident' -Confirm:$false
+Stop-ScheduledTask -TaskName 'WinDesk Preview Resident'
+Unregister-ScheduledTask -TaskName 'WinDesk Preview Resident' -Confirm:$false
 ```

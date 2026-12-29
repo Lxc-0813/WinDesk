@@ -8,7 +8,7 @@ import SwiftUI
 #else
   let home = FileManager.default.homeDirectoryForCurrentUser
 #endif
-let cacheRoot = home.appendingPathComponent(".local/share/win-worker")
+let cacheRoot = home.appendingPathComponent(".local/share/windesk-preview")
 // The build script validates this resource before signing the app.
 struct Host: Decodable {
   let name: String, user: String, address: String, project: String
@@ -41,7 +41,9 @@ func jsonFile<T: Decodable>(_ path: URL) -> T? {
 struct Project: Codable, Identifiable, Equatable {
   var id: String, name: String, path: String
   var isMac: Bool { id.hasPrefix("mac-") }
-  var device: String { isMac ? "Mac" : "Windows" }
+  var system: String?
+  var device: String { isMac ? "Mac" : system ?? "Windows" }
+  var supportsResident: Bool { !isMac && !id.hasPrefix("host-") }
   static func mac(_ url: URL) -> Project {
     let path = url.standardizedFileURL.resolvingSymlinksInPath().path
     let hex = SHA256.hash(data: Data(path.utf8)).prefix(18).map { String(format: "%02x", $0) }
@@ -152,6 +154,7 @@ struct SuggestedReplies {
   }
 }
 struct Job: Decodable {
+  var tokens: Int?
   var instance: String?
   var question: Question?
   var live_input: Bool?
@@ -166,7 +169,15 @@ struct Transcript: Decodable, Identifiable {
   var id: String, created: Double, events: [Event]
 }
 struct Remote: Decodable, Identifiable { var id: String, title: String, time: Double }
+struct PanelRow: Decodable, Identifiable {
+  let id: String, title: String
+  var detail: String?, body: String?, kind: String?, active: Bool?, path: String?
+}
+struct PanelData: Decodable {
+  var rows: [PanelRow]?, note: String?, text: String?, image: String?, ready: Bool?
+}
 struct Response: Decodable {
+  var panel: PanelData?
   var resolution: String?, matched: String?
   var id: String?, error: String?, cursor: String?, folders: [String]?, path: String?,
     rows: [Remote]?, turns: [Transcript]?, ok: Bool?
@@ -233,7 +244,7 @@ final class Desk: ObservableObject {
   @Published var focus = 0
   @Published var redraw = 0
   @Published var stopID = ""
-  @Published var resident = true
+  @Published var resident = false
   @Published var serviceStatus = [String: String]()
   private var watching = Set<String>()
   private var nextWatch = Date.distantPast
@@ -285,7 +296,7 @@ final class Desk: ObservableObject {
   }
   init() {
     if let cfg: Prefs = jsonFile(file), cfg.projects.first == initial { prefs = cfg }
-    let workspace = home.appendingPathComponent("Library/Application Support/WinDesk/Workspace")
+    let workspace = home.appendingPathComponent("Library/Application Support/WinDesk Preview/Workspace")
     if FileManager.default.fileExists(atPath: workspace.path) {
       var starter = Project.mac(workspace)
       starter.name = "Mac 工作区"
@@ -627,7 +638,7 @@ final class Desk: ObservableObject {
     request(
       p, ip, "start",
       ["task": text, "mode": writable ? "write" : "read", "thread": thread, "effort": effort,
-       "resident": !p.isMac && resident ? "yes" : "no"]
+       "resident": p.supportsResident && resident ? "yes" : "no"]
     ) { r in
       self.sending = false
       if let jid = r.id {

@@ -83,11 +83,11 @@ struct Side: View {
         Mini(icon: "square.and.pencil", tip: "在此项目中新建对话") { s.choose(p) }
       }.contextMenu {
         Button("新建对话") { s.choose(p) }
-        Button(p.isMac ? "载入 Mac 独立历史" : "载入 Windows 历史") { s.sync(p) }
-        Button(p.isMac ? "复制 Mac 路径" : "复制 Windows 路径") { copyText(p.path) }
+        Button(p.isMac ? "载入 Mac 独立历史" : "载入 \(p.device) 历史") { s.sync(p) }
+        Button(p.isMac ? "复制 Mac 路径" : "复制 \(p.device) 路径") { copyText(p.path) }
         if p.id != "main"
           && p.path
-            != home.appendingPathComponent("Library/Application Support/WinDesk/Workspace").path
+            != home.appendingPathComponent("Library/Application Support/WinDesk Preview/Workspace").path
         {
           Button("从侧栏移除（保留文件和历史）") {
             if p == s.project { s.choose(initial) }
@@ -128,7 +128,7 @@ struct Side: View {
             }
         }
         if items.isEmpty && s.search.isEmpty {
-          Button(p.isMac ? "载入 Mac 独立历史" : "载入 Windows 历史") { s.sync(p) }.buttonStyle(.plain)
+          Button(p.isMac ? "载入 Mac 独立历史" : "载入 \(p.device) 历史") { s.sync(p) }.buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .font(.caption).padding(.leading, 31).padding(.vertical, 4)
         }
@@ -145,6 +145,7 @@ struct Side: View {
       HStack(spacing: 10) {
         Mark(size: 29)
         Text("WinDesk").font(.system(size: 18, weight: .bold))
+        Text("PREVIEW").font(.system(size: 10, weight:.bold)).foregroundStyle(teal)
         Spacer()
         Mini(icon: "sidebar.left", tip: "收起侧边栏") { s.side = false }
       }.padding(.horizontal, 5)
@@ -190,13 +191,21 @@ struct Side: View {
               .padding(.horizontal, 9).padding(.vertical, 6)
           }.buttonStyle(Hover()).disabled(s.checkingMac || s.sending)
           Divider().padding(.vertical, 6)
-          Text("远程 Windows").font(.caption).foregroundStyle(.secondary).padding(.leading, 8)
+          Text("远程项目").font(.caption).foregroundStyle(.secondary).padding(.leading, 8)
           ForEach(s.prefs.projects.filter { !$0.isMac }) { p in section(p) }
           if !s.search.isEmpty && s.prefs.projects.allSatisfy({ rows($0).isEmpty }) {
             Text("没有匹配的对话").foregroundStyle(.secondary).padding(.leading, 12)
           }
         }
       }
+      Button { s.modal = "tasks" } label: {
+        HStack {
+          Label("工作台", systemImage: "square.grid.2x2")
+          Spacer()
+          Text("任务 · 文件 · 工具").font(.caption).foregroundStyle(.secondary)
+          Image(systemName: "chevron.right").font(.caption)
+        }.padding(9).background(teal.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
+      }.buttonStyle(.plain)
       HStack(spacing: 4) {
         Mini(icon: "sparkles", tip: "Skills 技能") { s.modal = "skills" }
         Mini(icon: "puzzlepiece.extension", tip: "MCP 插件") { s.modal = "mcp" }
@@ -390,7 +399,7 @@ struct Welcome: View {
     VStack(spacing: 17) {
       Spacer()
       Mark(size: 54)
-      Text(s.project.isMac ? "在这台 Mac 上工作" : "在 Windows 上开始工作").font(
+      Text(s.project.isMac ? "在这台 Mac 上工作" : "在 \(s.project.device) 上开始工作").font(
         .system(size: 26, weight: .semibold))
       Label(s.project.path, systemImage: "folder").font(.system(size: 13, design: .monospaced))
         .foregroundStyle(.secondary).textSelection(.enabled)
@@ -417,7 +426,7 @@ struct Welcome: View {
           s.draft =
             s.project.isMac
             ? "只读执行 uname -s 和 pwd，报告系统与当前目录，不读取其他文件。"
-            : "请检查这台 Windows 电脑的 CPU、GPU、可用内存和 Python 环境。"
+            : "请检查这台 \(s.project.device) 电脑的 CPU、GPU、可用内存和 Python 环境。"
           s.focus += 1
         } label: {
           Label("检查环境", systemImage: "cpu").padding(11)

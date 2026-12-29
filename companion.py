@@ -52,7 +52,11 @@ def exchange_pair_code(root, code, device_name='iPhone'):
     if not pc or time.time() > pc.get('expires', 0):
         raise ValueError('配对码已过期，请在 Mac 上重新生成')
     if hashlib.sha256(str(code).strip().encode()).hexdigest() != pc.get('code_hash'):
-        raise ValueError('配对码无效')
+        pc['attempts'] = pc.get('attempts',0)+1
+        if pc['attempts']>=5:
+            store['pair_code']=None
+        _write_store(root,store)
+        raise ValueError('配对码无效，连续错误五次后请重新启动预览')
     token = secrets.token_urlsafe(32)
     device_id = secrets.token_hex(6)
     store['pair_code'] = None
@@ -77,8 +81,6 @@ def verify_token(root, auth_header):
     store = _read_store(root)
     for dev in store.get('devices', []):
         if secrets.compare_digest(dev.get('token_hash', ''), digest):
-            dev['last_seen'] = time.time()
-            _write_store(root, store)
             return dev['id']
     return None
 
@@ -104,7 +106,19 @@ def revoke_device(root, device_id):
 def make_server(root, bind='127.0.0.1', port=0, tasks_fn=None, stop_fn=None):
     web_html = Path(__file__).resolve().parent / 'mobile' / 'web' / 'index.html'
 
+    pair_lock = threading.Lock()
+
     class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(10)
+
+        def end_headers(self):
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Frame-Options','DENY')
+            self.send_header('X-Content-Type-Options','nosniff')
+            super().end_headers()
+
         def log_message(self, *_args):
             pass
 
@@ -120,6 +134,8 @@ def make_server(root, bind='127.0.0.1', port=0, tasks_fn=None, stop_fn=None):
             length = int(self.headers.get('Content-Length') or '0')
             if length <= 0:
                 return {}
+            if length > 4096:
+                raise ValueError('Request too large')
             return json.loads(self.rfile.read(length).decode('utf-8'))
 
         def do_GET(self):
@@ -147,7 +163,10 @@ def make_server(root, bind='127.0.0.1', port=0, tasks_fn=None, stop_fn=None):
             if self.path == '/api/v1/pair':
                 try:
                     req = self._read_body()
-                    res = exchange_pair_code(root, req.get('code', ''), req.get('device_name', 'Mobile'))
+                    if not isinstance(req, dict):
+                        raise ValueError("Invalid request")
+                    with pair_lock:
+                        res = exchange_pair_code(root, req.get('code', ''), req.get('device_name', 'Mobile'))
                     self._json(200, res)
                 except ValueError as exc:
                     self._json(400, dict(error=str(exc)))
@@ -157,7 +176,10 @@ def make_server(root, bind='127.0.0.1', port=0, tasks_fn=None, stop_fn=None):
                 return
             if self.path.startswith('/api/v1/tasks/') and self.path.endswith('/stop'):
                 jid = self.path.split('/')[4]
-                res = stop_fn(jid) if stop_fn else dict(ok=True, id=jid)
+                if not stop_fn:
+                    self._json(403, dict(error='Read only'))
+                    return
+                res = stop_fn(jid)
                 self._json(200, res)
                 return
             self._json(404, dict(error='Not found'))

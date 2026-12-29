@@ -31,7 +31,7 @@ def probe_agents():
         dict(
             id='deepseek',
             name='DeepSeek Harness',
-            available=deepseek_key or True,
+            available=deepseek_key,
             path='builtin-harness',
             capabilities=['stream', 'tools', 'read_write_sandbox', 'approval', 'usage'],
         ),

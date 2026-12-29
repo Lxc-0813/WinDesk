@@ -21,7 +21,7 @@ def _scrub(s):
 def _has_secret(s):
     text = str(s or '')
     return bool(re.search(
-        r'(?i)(-----BEGIN [^\r\n]*PRIVATE KEY-----|sk-[\w-]{8,}|gh[pousr]_[\w-]{12,}|github_pat_[\w-]{12,}|bearer\s+[^\s]{8,})',
+        r'(?i)(-----BEGIN [^\r\n]*PRIVATE KEY-----|(?<![a-z0-9])sk-[\w-]{8,}|gh[pousr]_[\w-]{12,}|github_pat_[\w-]{12,}|bearer\s+[^\s]{8,})',
         text,
     ))
 

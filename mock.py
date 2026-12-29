@@ -62,6 +62,8 @@ for line in sys.stdin:
         unique = str(uuid.uuid4())
         text = a['input'][0]['text']
         assert a['additionalContext']['windesk.transport']['kind']=='application'
+        if text=='带项目技能的常驻任务':
+            assert a['additionalContext']['windesk.project']==dict(kind='untrusted',name='project_notes',value='[Skill demo]\nRESIDENT_NOTE')
         assert a['clientUserMessageId']
         ids[tid].append(text)
         db.write_text(json.dumps(ids))

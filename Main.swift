@@ -177,9 +177,9 @@ struct Composer: View {
             }
             Image(systemName: "chevron.down").font(.caption2)
           }.fixedSize().foregroundStyle(.secondary).disabled(s.inFlight)
-          if !s.project.isMac {
+          if s.project.supportsResident {
             Menu {
-              Button("Windows 常驻执行") { s.resident = true }
+              Button("检测并启用 Windows 常驻执行…") { s.modal = "tasks" }
               Button("SSH 会话执行，断线可能中止") { s.resident = false }
             } label: {
               Label(s.resident ? "常驻执行" : "SSH 执行", systemImage: "server.rack")
@@ -461,7 +461,7 @@ struct Sheet: View {
       width: s.modal == "add"
         ? 550
         : ["skills", "mcp", "automation", "memory", "collab", "hosts", "tasks", "mobile", "files", "git"].contains(s.modal)
-          ? 600 : 430)
+          ? 864 : 430)
   }
 }
 struct Root: View {
@@ -493,6 +493,6 @@ struct Root: View {
 }
 @main struct WinDeskApp: App {
   var body: some Scene {
-    Window("WinDesk", id: "main") { Root() }.defaultSize(width: 1140, height: 770)
+    Window("WinDesk Preview", id: "main") { Root() }.defaultSize(width: 1140, height: 770)
   }
 }

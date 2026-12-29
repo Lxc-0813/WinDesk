@@ -54,8 +54,8 @@ class EcosystemTest(unittest.TestCase):
                 automation.run_actions(root, 'browser', [{'op': 'open_url', 'url': 'https://example.com'}], approved=False)
             with self.assertRaises(ValueError):
                 automation.run_actions(root, 'browser', [{'op': 'open_url', 'url': 'https://evil.org'}], approved=True)
-            log = automation.run_actions(root, 'browser', [{'op': 'open_url', 'url': 'https://example.com'}], approved=True)
-            self.assertEqual(log['status'], 'completed')
+            log = automation.run_actions(root, 'browser', [{'op': 'open_url', 'url': 'https://example.com'}], approved=True, driver='mock')
+            self.assertEqual(log['status'], 'simulated')
             self.assertEqual(len(automation.list_runs(root)['runs']), 1)
 
     def test_memory_fts_and_secret_rejection(self):

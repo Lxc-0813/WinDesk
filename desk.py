@@ -7,8 +7,10 @@ if os.name != 'nt':
 RESIDENT = False
 os.umask(0o077)
 BUNDLE = Path(__file__).resolve().parent
-ROOT = Path.home() / '.local/share/win-worker'
+sys.path.insert(0, str(BUNDLE))
+ROOT = Path.home() / '.local/share/windesk-preview'
 HOST = json.loads((BUNDLE / 'host.json').read_bytes())
+PRIMARY = HOST
 WIN = HOST['project']
 DEFAULT = WIN
 DEFAULT_ID = 'main'
@@ -24,7 +26,8 @@ def local_module():
     return mod
 
 def select(a):
-    global DIR, JOBS, INDEX, WIN, IP, LOCAL, DEVICE, mac
+    global DIR, JOBS, INDEX, WIN, IP, LOCAL, DEVICE, mac, HOST
+    HOST = PRIMARY
     IP = a.get('ip', '').strip()
     if IP:
         check(re.fullmatch('10(?:\\.\\d{1,3}){3}', IP) and all((int(x) < 256 for x in IP.split('.'))), '请输入 10.x.x.x 内网地址')
@@ -34,6 +37,13 @@ def select(a):
     if LOCAL:
         mac = local_module()
         WIN = mac.project(a['path'], pid)
+    elif not RESIDENT and re.fullmatch('host-[a-f0-9]{12}', pid):
+        import hosts
+        HOST = hosts.validate_host(hosts.get_host(ROOT, PRIMARY, pid))
+        check(HOST['agent_backend'] == 'codex' and a['path'] == HOST['project'], '请核对主机项目和执行引擎')
+        IP = HOST['address']
+        DEVICE = 'Linux' if HOST['os_type']=='linux' else 'Windows'
+        WIN = HOST['project'] if DEVICE == 'Linux' else directory(a['path'])
     else:
         WIN = directory(a['path'])
         check(pid == DEFAULT_ID or re.fullmatch('[a-fA-F0-9-]{36}', pid), '项目编号不合法')
@@ -70,7 +80,7 @@ def load(p):
 def scrub(s):
     s = re.sub('\\x1b\\[[0-9;?]*[A-Za-z]', '', str(s))
     s = re.sub('(?i)(bearer\\s+|(?:api[_-]?key|password|secret|access_token|authorization)\\s*["\\x27]?\\s*[:=]\\s*["\\x27]?)([^\\s",}]+)', '\\1[redacted]', s)
-    s = re.sub('(?i)(sk-[\\w-]{8,}|gh[pousr]_[\\w-]{12,}|github_pat_[\\w-]{12,}|https?://[^\\s/]+:[^\\s/@]+@)', '[redacted]', s)
+    s = re.sub('(?i)((?<![a-z0-9])sk-[\\w-]{8,}|gh[pousr]_[\\w-]{12,}|github_pat_[\\w-]{12,}|https?://[^\\s/]+:[^\\s/@]+@)', '[redacted]', s)
     s = re.sub('-----BEGIN [^\\r\\n]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [^\\r\\n]*PRIVATE KEY-----|$)', '[redacted]', s)
     return s
 
@@ -116,6 +126,8 @@ def validtid(t):
 def allowed(t):
     if LOCAL:
         return t.get('modelProvider') == mac.PROVIDER and os.path.realpath(t.get('cwd') or '/') == WIN
+    if DEVICE == 'Linux':
+        return t.get('cwd') == WIN
     return (t.get('cwd') or '').replace('/', '\\').removeprefix('\\\\?\\').rstrip('\\').casefold() == WIN.casefold()
 
 def env():
@@ -128,6 +140,9 @@ def ssh_env():
     settings = env()
     for field in ['user', 'known_host', 'host_fingerprint', 'mac_fingerprint', 'codex']:
         settings['WINDESK_' + field.upper()] = HOST[field]
+    if HOST is not PRIMARY:
+        settings.update(WINDESK_PORT=str(HOST['port']), WINDESK_HOST_OS=HOST['os_type'],
+                        WINDESK_KEY_PATH=os.path.expanduser(HOST['key_path']))
     return settings
 
 def transport():
@@ -148,14 +163,14 @@ def readlines(pipe, q):
 
 class RPC:
 
-    def __init__(self, tick=lambda : None, route=False):
+    def __init__(self, tick=lambda : None, route=False, extra=()):
         self.local = mac.Runtime() if LOCAL else None
         if self.local:
             try:
                 mac.private_dirs()
                 if route:
                     self.local.open_route(BUNDLE, ssh_env())
-                self.p = self.local.launch()
+                self.p = self.local.launch(extra)
             except BaseException:
                 self.local.close()
                 raise
@@ -245,7 +260,7 @@ def thread_info(r, t):
 # Remote SSH sessions may have no interactive desktop. Use the provider's
 # native search route when available, without enabling network access.
 SSH_CONTEXT = (
-    'WinDesk runs in a Windows SSH session without a guaranteed interactive desktop. '
+    'WinDesk runs on a remote computer without a guaranteed interactive desktop. '
     'For requested public web research prefer the available native web search tool, '
     'not GUI browser automation. If unavailable, use permitted read-only retrieval '
     'of public sources only when allowed. Never send private data or use credentials. '
@@ -414,6 +429,10 @@ class Session:
         method = m.get('method', '')
         if p.get('threadId', self.j['thread_id']) != self.j['thread_id'] or p.get('turnId', self.turn) != self.turn:
             return
+        if method == 'thread/tokenUsage/updated':
+            last = (p.get('tokenUsage') or {}).get('last') or {}
+            if type(last.get('totalTokens')) is int:
+                self.j['tokens'] = last['totalTokens']
         if method == 'turn/completed':
             t = p['turn']
             if t.get('id') != self.turn:
@@ -471,12 +490,12 @@ class Session:
         elif method == 'error':
             self.add('error', '正在重试' if p.get('willRetry') else '服务提示', str((p.get('error') or {}).get('message', ''))[:600])
 
-    def start(self, task):
+    def start(self, task, context="", extra=()):
         j = self.j
         j['pid'] = os.getpid()
         self.add('status', '连接 Windows API，准备本机环境' if LOCAL else f'连接 {DEVICE}')
         try:
-            with RPC(self.tick, route=LOCAL) as r:
+            with RPC(self.tick, route=LOCAL, extra=extra) as r:
                 self.rpc = r
                 mode = 'read-only' if j['mode'] == 'read' else 'workspace-write'
                 params = dict(cwd=WIN, approvalPolicy='never', sandbox=mode, useSearchMcp=False)
@@ -506,6 +525,9 @@ class Session:
                 turnparams = dict(threadId=j['thread_id'], input=[dict(type='text', text=task)],
                                   clientUserMessageId=j['client_message_id'],
                                   additionalContext={'windesk.transport': dict(kind='application', value=MAC_CONTEXT if LOCAL else SSH_CONTEXT)})
+                if context:
+                    turnparams['additionalContext']['windesk.project'] = dict(
+                        kind='untrusted', name='project_notes', value=context)
                 if j.get('effort'):
                     turnparams['effort'] = j['effort']
                 r.interactive = True
@@ -721,6 +743,9 @@ def perform(a):
     select(a)
     init()
     operation = a['op']
+    if operation == 'bench':
+        import workbench
+        return dict(ok=True, panel=workbench.handle(sys.modules[__name__], a))
     if not LOCAL and operation in ('answer','steer','stop','watch','release'):
         job = getjob(a['id'])
         if job.get('instance'):
@@ -738,8 +763,15 @@ def perform(a):
         t = a['task']
         tid = a.get('thread', '')
         validate_start(mode, t, tid, a.get('effort',''))
-        service = not LOCAL and a.get('resident') == 'yes'
-        instance = service_call(dict(a, op='probe', codex=HOST['codex'], task=''))['instance'] if service else ''
+        service = not LOCAL and HOST is PRIMARY and a.get('resident') == 'yes'
+        a.pop('context', None)
+        a.pop('plugins', None)
+        if (DIR/'windesk').exists():
+            import workbench
+            a['context'] = workbench.context(DIR)
+            if LOCAL and mode == 'write':
+                a['plugins'] = workbench.plugin_args(DIR)
+        instance = service_call(dict(project=a['project'],path=WIN,op='probe',codex=HOST['codex']))['instance'] if service else ''
         init()
         with (DIR / 'lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
@@ -851,7 +883,7 @@ if __name__ == '__main__':
             check(j['status'] == 'pending' and (not j.get('pid')), '该任务已启动')
             s = Session(j)
             s.add('prompt', '任务', a['task'])
-            s.start(a['task'])
+            s.start(a['task'], a.get('context',''), a.get('plugins',[]))
         else:
             print(dump(perform(a)))
     except Exception as e:

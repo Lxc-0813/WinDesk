@@ -13,7 +13,7 @@ try {
     }
     if (!$python) { throw 'Windows requires installed Python 3.9+ with sqlite3 on PATH' }
     if ($request.op -eq 'check') {
-        @{ok=$true; python=$python; service=([bool](Get-ScheduledTask -TaskName 'WinDesk Resident' -ErrorAction SilentlyContinue))} | ConvertTo-Json -Compress
+        @{ok=$true; python=$python; service=([bool](Get-ScheduledTask -TaskName 'WinDesk Preview Resident' -ErrorAction SilentlyContinue))} | ConvertTo-Json -Compress
         exit
     }
     if ($request.op -ne 'install') { throw 'Unsupported deployment action' }

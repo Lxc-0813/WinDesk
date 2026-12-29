@@ -1,7 +1,7 @@
 # Fixed entrypoint. Requests travel on stdin, never in a PowerShell command.
 $ErrorActionPreference = 'Stop'
 try {
-    $root = Join-Path $env:LOCALAPPDATA 'WinDesk\Resident'
+    $root = Join-Path $env:LOCALAPPDATA 'WinDeskPreview\Resident'
     $python = [IO.File]::ReadAllText((Join-Path $root 'python.path')).Trim()
     & $python -I (Join-Path $root 'resident.py') relay
     if ($LASTEXITCODE -ne 0) { exit 1 }

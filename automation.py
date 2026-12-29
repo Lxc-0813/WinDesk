@@ -96,7 +96,7 @@ def status(root):
     )
 
 
-def run_actions(root, kind, actions, approved=False, driver='mock'):
+def run_actions(root, kind, actions, approved=False, driver=None):
     """Execute a bounded list of browser or desktop actions with policy & audit logging."""
     policy = get_policy(root)
     if kind == 'browser' and not policy['browser_enabled']:
@@ -108,6 +108,8 @@ def run_actions(root, kind, actions, approved=False, driver='mock'):
     if not isinstance(actions, list) or len(actions) > policy['max_steps']:
         raise ValueError(f'步骤数超出上限 ({policy["max_steps"]})')
 
+    if driver != 'mock':
+        raise ValueError('此接口只供离线模拟。请使用工作台中已连接的浏览器入口。')
     run_id = secrets.token_hex(8)
     log = dict(id=run_id, kind=kind, driver=driver, started=time.time(), status='running', steps=[])
     for idx, act in enumerate(actions, 1):
@@ -118,12 +120,12 @@ def run_actions(root, kind, actions, approved=False, driver='mock'):
             index=idx,
             op=op,
             target=str(act.get('url') or act.get('selector') or act.get('x', ''))[:200],
-            status='ok',
-            detail=f'[{driver}] executed {op}',
+            status='simulated',
+            detail=f'[{driver}] simulated {op}',
             at=time.time(),
         )
         log['steps'].append(step)
-    log['status'] = 'completed'
+    log['status'] = 'simulated'
     log['finished'] = time.time()
     _write_json(_runs_dir(root) / (run_id + '.json'), log)
     return log

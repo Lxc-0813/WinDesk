@@ -46,15 +46,15 @@ def config(path):
 
 
 def build(settings, work):
-    app = work / "WinDesk.app"
+    app = work / "WinDesk Preview.app"
     resources = app / "Contents/Resources"
-    binary = app / "Contents/MacOS/WinDesk"
+    binary = app / "Contents/MacOS/WinDeskPreview"
     resources.mkdir(parents=True)
     binary.parent.mkdir()
     for name in (
         "desk.py", "macenv.py", "common.py", "hosts.py", "files_git.py",
         "governance.py", "ecosystem.py", "automation.py", "memory.py",
-        "agents.py", "orchestrator.py", "companion.py",
+        "project_io.py", "workbench.py", "agents.py", "orchestrator.py", "companion.py",
         "remote-helper.py", "remote-helper.ps1", "route.ps1",
         "resident-relay.ps1", "ssh.zsh", "AppIcon.icns",
     ):
@@ -64,13 +64,13 @@ def build(settings, work):
         shutil.copytree(web_src, resources / "mobile" / "web")
     (resources / "host.json").write_text(json.dumps(settings, ensure_ascii=False))
     info = dict(
-        CFBundleIdentifier="local.winworker.windesk",
-        CFBundleName="WinDesk",
-        CFBundleDisplayName="WinDesk",
-        CFBundleExecutable="WinDesk",
+        CFBundleIdentifier="local.winworker.windesk.preview",
+        CFBundleName="WinDesk Preview",
+        CFBundleDisplayName="WinDesk Preview",
+        CFBundleExecutable="WinDeskPreview",
         CFBundlePackageType="APPL",
-        CFBundleShortVersionString="3.0.0",
-        CFBundleVersion="6",
+        CFBundleShortVersionString="3.0.1",
+        CFBundleVersion="7",
         NSHighResolutionCapable=True,
         NSPrincipalClass="NSApplication",
         NSLocalNetworkUsageDescription="通过 SSH 连接已配对的 Windows，查看项目并运行 Codex。",
@@ -87,22 +87,22 @@ def build(settings, work):
     subprocess.run(["codesign", "--force", "--sign", "-", app], check=True)
     subprocess.run(["codesign", "--verify", "--strict", "--deep", app], check=True)
 
-    archive = work / "WinDesk.zip"
+    archive = work / "WinDeskPreview.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for f in sorted(app.rglob("*")):
             if f.is_file():
                 z.write(f, f.relative_to(work))
-    with zipfile.ZipFile(BUILD / "WinDesk-Resident.zip", "w", zipfile.ZIP_DEFLATED) as worker:
-        for name in ("desk.py", "common.py", "resident.py", "governance.py", "install-resident.ps1", "install-resident-linux.sh", "RESIDENT.md"):
+    with zipfile.ZipFile(BUILD / "WinDeskPreview-Resident.zip", "w", zipfile.ZIP_DEFLATED) as worker:
+        for name in ("desk.py", "common.py", "resident.py", "governance.py", "install-resident.ps1", "RESIDENT.md"):
             worker.write(ROOT / name, name)
     raw = archive.read_bytes()
     header = (ROOT / "install.zsh").read_text().replace("@@HASH@@", hashlib.sha256(raw).hexdigest())
-    installer = work / "InstallWinDesk.command"
+    installer = work / "InstallWinDeskPreview.command"
     installer.write_bytes(header.encode() + base64.encodebytes(raw))
     installer.chmod(0o700)
     for f in (archive, installer):
         f.replace(BUILD / f.name)
-    print("已构建 .build/InstallWinDesk.command 和 .build/WinDesk.zip，包含本机配对信息。")
+    print("已构建 .build/InstallWinDeskPreview.command 和 .build/WinDeskPreview.zip，包含本机配对信息。")
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ for key in ['user','known_host','host_fingerprint','mac_fingerprint','codex']:
 payload = dict(op='check')
 if args.install:
     payload.update(op='install',codex=host['codex'],
-                   archive=base64.b64encode(Path('.build/WinDesk-Resident.zip').read_bytes()).decode())
+                   archive=base64.b64encode(Path('.build/WinDeskPreview-Resident.zip').read_bytes()).decode())
 try:
     result = subprocess.run(['/bin/zsh','-f','ssh.zsh','resident-setup'],
                             input=(json.dumps(payload)+'\n').encode(), env=env,

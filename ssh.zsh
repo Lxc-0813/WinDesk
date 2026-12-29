@@ -57,12 +57,9 @@ elif [[ "${1:-}" == linux-resident ]]; then
 elif [[ "${1:-}" == linux-app-server ]]; then
   remote "$WINDESK_CODEX app-server --listen stdio://"
 elif [[ "${1:-}" == fs-op ]]; then
-  if [[ "${WINDESK_HOST_OS:-windows}" == linux ]]; then
-    remote "/usr/bin/python3 -I -c \"import base64,sys; exec(base64.b64decode('$(/usr/bin/base64 < "${0:h}/remote-helper.py" | tr -d '\n')').decode())\""
-  else
-    helper=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/remote-helper.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
-    remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $helper"
-  fi
+  python=python.exe
+  [[ "$WINDESK_HOST_OS" == linux ]] && python=/usr/bin/python3
+  remote "$python -I -c \"import sys,base64;exec(base64.b64decode(sys.stdin.buffer.readline()))\""
 else
   remote "$WINDESK_CODEX app-server --listen stdio://"
 fi

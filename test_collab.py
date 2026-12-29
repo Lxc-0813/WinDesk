@@ -44,7 +44,9 @@ class AgentsAndCollabTest(unittest.TestCase):
 
             wf = orchestrator.create_workflow(root, '实现双机协同')
             self.assertEqual(len(wf['nodes']), 3)
-            done = orchestrator.run_workflow_sync(root, wf['id'])
+            with self.assertRaises(ValueError):
+                orchestrator.run_workflow_sync(root, wf['id'])
+            done = orchestrator.run_workflow_sync(root, wf['id'], lambda node, results: node['role'])
             self.assertEqual(done['status'], 'completed')
             self.assertTrue(all(n['status'] == 'completed' for n in done['nodes']))
 

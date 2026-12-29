@@ -60,7 +60,7 @@ def scrub(s):
         s,
     )
     s = re.sub(
-        r'(?i)(sk-[\w-]{8,}|gh[pousr]_[\w-]{12,}|github_pat_[\w-]{12,}|https?://[^\s/]+:[^\s/@]+@)',
+        r'(?i)((?<![a-z0-9])sk-[\w-]{8,}|gh[pousr]_[\w-]{12,}|github_pat_[\w-]{12,}|https?://[^\s/]+:[^\s/@]+@)',
         '[redacted]',
         s,
     )

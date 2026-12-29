@@ -36,7 +36,7 @@
     </div>
   </main>
   <script>
-    let token = localStorage.getItem('wd_token') || '';
+    let token = sessionStorage.getItem('wd_token') || '';
     function render() {
       document.getElementById('pairView').style.display = token ? 'none' : 'block';
       document.getElementById('tasksView').style.display = token ? 'block' : 'none';
@@ -49,22 +49,29 @@
       const data = await res.json();
       if (!res.ok) { document.getElementById('pairErr').textContent = data.error || '配对失败'; return; }
       token = data.token;
-      localStorage.setItem('wd_token', token);
+      sessionStorage.setItem('wd_token', token);
       render();
     }
     async function refresh() {
       const res = await fetch('/api/v1/tasks', { headers: { Authorization: 'Bearer ' + token } });
-      if (res.status === 401) { token = ''; localStorage.removeItem('wd_token'); render(); return; }
+      if (res.status === 401) { token = ''; sessionStorage.removeItem('wd_token'); render(); return; }
       const data = await res.json();
       const el = document.getElementById('taskList');
-      el.innerHTML = (data.tasks || []).map(t =>
-        `<div class="card"><div><strong>${t.task || t.job_id}</strong></div><div class="muted">${t.host_id} · ${t.status} · ${t.stage || ''}</div>${t.status === 'pending' ? `<button class="danger" onclick="stopTask('${t.job_id}')">停止</button>` : ''}</div>`
-      ).join('') || '<p class="muted">暂无任务</p>';
+      el.replaceChildren();
+      for (const task of data.tasks || []) {
+        const row = document.createElement('div');
+        row.className = 'card';
+        const label = document.createElement('strong');
+        label.textContent = task.task || task.job_id;
+        const stage = document.createElement('div');
+        stage.className = 'muted';
+        stage.textContent = [task.host_id,task.status,task.stage].join(' · ');
+        row.append(label,stage);
+        el.append(row);
+      }
+      if (!el.children.length) el.textContent = '暂无任务';
     }
-    async function stopTask(id) {
-      await fetch(`/api/v1/tasks/${id}/stop`, { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
-      refresh();
-    }
+    setInterval(() => { if (token && !document.hidden) refresh(); }, 5000);
     render();
   </script>
 </body>

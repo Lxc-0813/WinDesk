@@ -155,7 +155,9 @@ def run_workflow_sync(root, workflow_id, executor=None):
     wf = get_workflow(root, workflow_id)
     done = set()
     outputs = {}
-    exec_fn = executor or (lambda node, _ctx: f"[{node['device']}:{node['agent']}] 完成 {node['role']}")
+    if not callable(executor):
+        raise ValueError('未绑定执行器，工作流未启动')
+    exec_fn = executor
     remaining = list(wf['nodes'])
     with _db(root) as conn:
         conn.execute("UPDATE workflows SET status='running', updated=? WHERE id=?", (time.time(), workflow_id))

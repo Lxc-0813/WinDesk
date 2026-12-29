@@ -24,6 +24,7 @@ jobs:
         run: |
           /usr/bin/python3 test.py
           /usr/bin/python3 test_resident.py
+          /usr/bin/python3 test_workbench.py -v
           /usr/bin/python3 -m unittest discover -p "test_hosts.py" -v
           /usr/bin/python3 -m unittest discover -p "test_files.py" -v
           /usr/bin/python3 -m unittest discover -p "test_features.py" -v
@@ -42,9 +43,9 @@ jobs:
           json.dump(cfg, open("/tmp/host.ci.json", "w"))
           '
           /usr/bin/python3 build.py --config /tmp/host.ci.json
-          test -f .build/WinDesk.zip
-          test -f .build/WinDesk-Resident.zip
-          test -f .build/InstallWinDesk.command
+          test -f .build/WinDeskPreview.zip
+          test -f .build/WinDeskPreview-Resident.zip
+          test -f .build/InstallWinDeskPreview.command
       - name: Type-check iOS/iPadOS SwiftUI companion
         run: |
           xcrun --sdk iphonesimulator swiftc -typecheck -parse-as-library \

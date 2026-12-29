@@ -15,6 +15,8 @@ with tempfile.TemporaryDirectory() as tmp:
         folder.mkdir()
         shutil.copy('desk.py', folder)
         shutil.copy('host.example.json', folder/'host.json')
+    for name in 'workbench ecosystem common memory hosts project_io companion automation'.split():
+        shutil.copy(name+'.py',mac)
     for name in ['resident.py','mock.py']:
         shutil.copy(name, win)
     (win/'ssh.zsh').write_text('exec /usr/bin/python3 -I "${0:h}/mock.py"')
@@ -26,7 +28,7 @@ with tempfile.TemporaryDirectory() as tmp:
                         env=env, stdout=sp.PIPE,check=True, timeout=30)
         return json.loads(result.stdout)
     def read(jid):
-        return json.loads((root/'.local/share/win-worker/activity/runs'/(jid+'.json')).read_bytes())
+        return json.loads((root/'.local/share/windesk-preview/activity/runs'/(jid+'.json')).read_bytes())
     def start(task, **kw):
         result = call('start',resident='yes',task=task,mode='write',**kw)
         assert 'id' in result, result
@@ -74,6 +76,11 @@ with tempfile.TemporaryDirectory() as tmp:
         assert remote(dict(data,id=missing,op='sync'))['absent']
         assert 'error' in remote(dict(data,id=missing))
         print('offline completion, replay, fencing passed')
+        assert call('bench',section='tasks',action='probe')['panel']['ready']
+        call('bench',section='skills',action='save',key='demo',body='RESIDENT_NOTE')
+        call('bench',section='skills',action='toggle',key='demo',on='yes')
+        assert done(start('带项目技能的常驻任务'))['status']=='returned'
+        print('resident probe and skill delivery passed')
         jid = start('ask',thread=j['thread_id'])
         q = sync(jid,lambda x:x.get('question'))
         r = call('answer',id=jid,turn=q['turn_id'],thread=q['thread_id'],token=q['question']['token'],

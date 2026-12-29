@@ -16,7 +16,7 @@ def call(op, project='main', path=cwd, **args):
     return json.loads(res.stdout)
 
 def read(j, pid='main'):
-    path = h / '.local/share/win-worker' / ('activity' if pid == 'main' else 'windesk/' + pid) / 'runs' / (j + '.json')
+    path = h / '.local/share/windesk-preview' / ('activity' if pid == 'main' else 'windesk/' + pid) / 'runs' / (j + '.json')
     for _ in range(60):
         a = json.loads(path.read_text())
         if a['status'] != 'pending':
@@ -65,7 +65,7 @@ for task, result, status in [
         assert final['reply'].endswith("接回测试")
         assert not any(e['label']=='连接中断，结果未知' for e in final['events'])
         assert 'error' in call('recover',id=jid,thread=tid)
-    assert json.loads((h/'.local/share/win-worker/activity/ids.json').read_text())[tid] == [task]
+    assert json.loads((h/'.local/share/windesk-preview/activity/ids.json').read_text())[tid] == [task]
 print('recovery passed')
 
 # Validate the pairing template without SSH, user credentials or the real host.

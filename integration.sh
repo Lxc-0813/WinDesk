@@ -14,7 +14,7 @@ cleanup() {
 trap cleanup EXIT
 app="$d/Test.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
-cp desk.py macenv.py common.py hosts.py files_git.py governance.py ecosystem.py automation.py memory.py agents.py orchestrator.py companion.py "$app/Resources/"
+cp desk.py workbench.py project_io.py macenv.py common.py hosts.py files_git.py governance.py ecosystem.py automation.py memory.py agents.py orchestrator.py companion.py "$app/Resources/"
 if [ ! -x /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex ]; then
 cat > "$d/mock-codex" <<'MOCKCODEX'
 #!/usr/bin/python3
@@ -188,7 +188,7 @@ import AppKit
         precondition(!s.project.isMac && s.draft != "Mac 草稿")
         s.choose(project)
         precondition(s.draft=="Mac 草稿" && s.turns.isEmpty)
-        let online=Desk()
+        let online=Desk();online.resident=true
         online.choose(initial)
         online.draft="常驻测试"
         online.send()
