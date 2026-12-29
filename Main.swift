@@ -437,6 +437,8 @@ struct Sheet: View {
         picker
       } else if s.modal == "settings" {
         settings
+      } else if ["skills", "mcp", "automation", "memory", "collab", "hosts", "tasks", "mobile", "files", "git"].contains(s.modal) {
+        WorkbenchSheet(s: s, section: s.modal)
       } else {
         VStack(alignment: .leading, spacing: 16) {
           Text("在这台 Mac 上重命名对话").font(.headline)
@@ -455,7 +457,11 @@ struct Sheet: View {
             s.threads.values.flatMap { $0 }.first(where: { $0.id == s.renameID })?.title ?? ""
         }
       }
-    }.textFieldStyle(.roundedBorder).padding(25).frame(width: s.modal == "add" ? 550 : 430)
+    }.textFieldStyle(.roundedBorder).padding(25).frame(
+      width: s.modal == "add"
+        ? 550
+        : ["skills", "mcp", "automation", "memory", "collab", "hosts", "tasks", "mobile", "files", "git"].contains(s.modal)
+          ? 600 : 430)
   }
 }
 struct Root: View {

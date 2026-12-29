@@ -6,8 +6,10 @@ umask 077
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 fail() { print -ru2 -- "$1"; exit 1; }
 ip=${WIN_WORKER_IP:?}
-[[ "$ip" =~ '^10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$' ]] || fail '需要 10.x.x.x 格式的局域网 IPv4 地址。'
-key="$HOME/.ssh/id_ed25519"
+port=${WINDESK_PORT:-22}
+[[ "$ip" =~ '^(10|172|192|127)\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$' ]] || fail '需要有效的内网 IPv4 地址。'
+[[ "$port" == <1-65535> ]] || fail 'SSH 端口无效。'
+key="${WINDESK_KEY_PATH:-$HOME/.ssh/id_ed25519}"
 expectedHost="$WINDESK_HOST_FINGERPRINT"
 expectedMac="$WINDESK_MAC_FINGERPRINT"
 fingerprint() { /usr/bin/ssh-keygen -lf "$1" | /usr/bin/awk '{print $2}'; }
@@ -17,9 +19,9 @@ trap '/bin/rm -f "$scratch/hosts"; /bin/rmdir "$scratch"' EXIT
 # Only the verified server key from the paired address is trusted.
  /usr/bin/ssh-keygen -F "$WINDESK_KNOWN_HOST" -f "$HOME/.ssh/known_hosts" |
   /usr/bin/awk '$2=="ssh-ed25519" {print "win-worker", $2, $3}' > "$scratch/hosts"
-[[ "$(fingerprint "$scratch/hosts")" == "$expectedHost" ]] || fail '历史主机公钥缺失或已变化，需重新核对 Windows 主机指纹。'
+[[ "$(fingerprint "$scratch/hosts")" == "$expectedHost" ]] || fail '历史主机公钥缺失或已变化，需重新核对主机指纹。'
 remote() {
-  /usr/bin/ssh -T -F /dev/null -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o UseKeychain=yes \
+  /usr/bin/ssh -T -F /dev/null -p "$port" -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o UseKeychain=yes \
     -o PreferredAuthentications=publickey -o HostKeyAlias=win-worker \
     -o "UserKnownHostsFile=$scratch/hosts" -o GlobalKnownHostsFile=/dev/null \
     -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 -o UpdateHostKeys=no \
@@ -50,6 +52,17 @@ elif [[ "${1:-}" == resident-setup ]]; then
 elif [[ "${1:-}" == resident ]]; then
   relay=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/resident-relay.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
   remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $relay"
+elif [[ "${1:-}" == linux-resident ]]; then
+  remote "/usr/bin/python3 -I \$HOME/.local/share/windesk-resident/resident.py relay"
+elif [[ "${1:-}" == linux-app-server ]]; then
+  remote "$WINDESK_CODEX app-server --listen stdio://"
+elif [[ "${1:-}" == fs-op ]]; then
+  if [[ "${WINDESK_HOST_OS:-windows}" == linux ]]; then
+    remote "/usr/bin/python3 -I -c \"import base64,sys; exec(base64.b64decode('$(/usr/bin/base64 < "${0:h}/remote-helper.py" | tr -d '\n')').decode())\""
+  else
+    helper=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/remote-helper.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
+    remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $helper"
+  fi
 else
   remote "$WINDESK_CODEX app-server --listen stdio://"
 fi

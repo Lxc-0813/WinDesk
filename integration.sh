@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+cd "$(pwd -P)"
 mkdir -p .build
 d=$(mktemp -d "$PWD/.build/client.XXXXXXXX")
 worker=""
@@ -13,12 +14,70 @@ cleanup() {
 trap cleanup EXIT
 app="$d/Test.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
-cp desk.py macenv.py "$app/Resources/"
+cp desk.py macenv.py common.py hosts.py files_git.py governance.py ecosystem.py automation.py memory.py agents.py orchestrator.py companion.py "$app/Resources/"
+if [ ! -x /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex ]; then
+cat > "$d/mock-codex" <<'MOCKCODEX'
+#!/usr/bin/python3
+import json, sys
+
+endpoint = "http://127.0.0.1:1/v1"
+model = "windesk-offline"
+args = sys.argv[1:]
+for i, arg in enumerate(args):
+    if arg == "-c" and i + 1 < len(args):
+        kv = args[i + 1]
+        if kv.startswith("model_providers.windesk_cc.base_url="):
+            endpoint = json.loads(kv.split("=", 1)[1])
+        elif kv.startswith("model="):
+            model = json.loads(kv.split("=", 1)[1])
+
+for line in sys.stdin:
+    try:
+        q = json.loads(line)
+    except ValueError:
+        continue
+    if "id" not in q:
+        continue
+    m = q.get("method", "")
+    if m == "initialize":
+        res = {"serverInfo": {"name": "mock-codex"}}
+    elif m == "account/read":
+        res = {"account": None, "requiresOpenaiAuth": False}
+    elif m == "config/read":
+        res = {
+            "config": {
+                "model_provider": "windesk_cc",
+                "model": model,
+                "cli_auth_credentials_store": "ephemeral",
+                "model_providers": {
+                    "windesk_cc": {
+                        "base_url": endpoint,
+                        "requires_openai_auth": False,
+                    }
+                },
+            }
+        }
+    else:
+        res = {}
+    print(json.dumps({"id": q["id"], "result": res}), flush=True)
+MOCKCODEX
+chmod +x "$d/mock-codex"
+/usr/bin/python3 -c '
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+mock = sys.argv[2]
+txt = p.read_text()
+old = "CLI = Path(\x27/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex\x27)"
+assert old in txt, "CLI line not found"
+p.write_text(txt.replace(old, f"CLI = Path({mock!r})", 1))
+' "$app/Resources/macenv.py" "$d/mock-codex"
+fi
 cp host.example.json "$app/Resources/host.json"
 cp mock.py "$app/Resources/mock.py"
 echo 'exec /usr/bin/python3 -I "${0:h}/mock.py"' > "$app/Resources/ssh.zsh"
 mkdir "$d/worker"
-cp desk.py resident.py mock.py "$d/worker/"
+cp desk.py common.py resident.py governance.py mock.py "$d/worker/"
 cp host.example.json "$d/worker/host.json"
 cp "$app/Resources/ssh.zsh" "$d/worker/"
 cat > "$app/Resources/ssh.zsh" <<'RELAY'
@@ -134,13 +193,13 @@ import AppKit
         online.draft="常驻测试"
         online.send()
         waitFor("resident accepted"){online.latest?.instance != nil && !online.sending}
-        let job=online.latest!.job_id
+        let residentJob=online.latest!.job_id
         Thread.sleep(forTimeInterval:3)
         let reopened=Desk()
         reopened.openWindow()
         waitFor("resident restore after reopen"){
             reopened.tick()
-            return reopened.latest?.job_id==job && reopened.latest?.status=="returned"
+            return reopened.latest?.job_id==residentJob && reopened.latest?.status=="returned"
         }
         precondition(reopened.turns.last?.events.contains(where:{$0.text=="答复1"})==true)
         print("PASS")

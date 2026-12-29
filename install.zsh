@@ -6,7 +6,7 @@ umask 077
 dest="$HOME/Applications/WinDesk.app"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/WinDesk.XXXXXXXX")"
 trap '/bin/rm -rf "$tmp"' EXIT
-print '正在验证 WinDesk 2.1 …'
+print '正在验证 WinDesk 3.0 …'
 /usr/bin/awk 'readnow {print} /^__WINDESK_BUNDLE__$/ {readnow=1}' "$0" | /usr/bin/base64 -D > "$tmp/WinDesk.zip"
 [[ "$(shasum -a 256 "$tmp/WinDesk.zip" | awk '{print $1}')" == '@@HASH@@' ]] || { print '安装包校验失败。';exit 1; }
 ditto -x -k "$tmp/WinDesk.zip" "$tmp"
@@ -25,7 +25,7 @@ else
   if [[ -e "$dest" ]]; then
     bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$dest/Contents/Info.plist")
     old=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$dest/Contents/Info.plist")
-    [[ "$bundle" == local.winworker.windesk && ( "$old" == 1.0.0 || "$old" == 1.1.0 || "$old" == 1.2.0 || "$old" == 2.0.0 ) ]] || { print '版本不匹配，保留现有应用。'; exit 1; }
+    [[ "$bundle" == local.winworker.windesk && ( "$old" == 1.0.0 || "$old" == 1.1.0 || "$old" == 1.2.0 || "$old" == 2.0.0 || "$old" == 2.1.0 ) ]] || { print '版本不匹配，保留现有应用。'; exit 1; }
     if [[ "${1:-}" != "--no-open" ]] && /usr/bin/pgrep -x -u "$UID" WinDesk >/dev/null; then
       print '请先保存草稿，在 WinDesk 按 ⌘Q 退出，再运行此安装器。'
       exit 1

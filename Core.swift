@@ -342,11 +342,17 @@ final class Desk: ObservableObject {
       if let d = drafts.removeValue(forKey: project.id + selected) { drafts[project.id + next] = d }
       selected = next
     }
-    let sig =
-      project.id + selected
-      + all.keys.sorted().flatMap { all[$0] ?? [] }.map {
-        $0.job_id + String($0.updated) + String($0.busy)
-      }.joined()
+    var sigParts = [String]()
+    sigParts.append(project.id)
+    sigParts.append(selected)
+    for k in all.keys.sorted() {
+      for j in all[k] ?? [] {
+        sigParts.append(j.job_id)
+        sigParts.append(String(j.updated))
+        sigParts.append(String(j.busy))
+      }
+    }
+    let sig = sigParts.joined(separator: "|")
     watchResidents(all)
     if !force && sig == lastSig { return }
     lastSig = sig

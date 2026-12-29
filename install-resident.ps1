@@ -23,7 +23,7 @@ $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 if ($LASTEXITCODE -ne 0) { throw 'Unable to protect worker directory' }
 $existing = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
 if ($existing) { Stop-ScheduledTask -TaskName $task; Start-Sleep -Seconds 2 }
-foreach ($name in @('desk.py','resident.py')) {
+foreach ($name in @('desk.py','common.py','resident.py','governance.py')) {
     Copy-Item (Join-Path $PSScriptRoot $name) (Join-Path $root $name) -Force
 }
 $utf8 = New-Object Text.UTF8Encoding($false)
