@@ -54,6 +54,11 @@ def persist(job):
 
 def relay(a):
     op = a['op']
+    if op == 'desktop':
+        spec_d = importlib.util.spec_from_file_location('desktop_service', BASE / 'desktop_service.py')
+        desk_svc = importlib.util.module_from_spec(spec_d)
+        spec_d.loader.exec_module(desk_svc)
+        return desk_svc.relay(a.get('request') or {})
     desk.select(a)
     desk.check(not desk.LOCAL, '仅支持 Windows 项目')
     folder = desk.WIN.casefold()
