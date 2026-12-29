@@ -17,6 +17,7 @@ private let tabs = [
   Tab("collab", "双机协同", "rectangle.connected.to.line.below"),
   Tab("skills", "Skills 技能", "sparkles"), Tab("memory", "项目记忆", "brain"),
   Tab("mcp", "MCP 服务", "puzzlepiece.extension"), Tab("automation", "浏览器", "globe"),
+  Tab("computer_use", "远程桌面", "display"),
   Tab("hosts", "主机管理", "desktopcomputer"), Tab("mobile", "移动预览", "iphone"),
 ]
 
@@ -155,6 +156,7 @@ private struct WorkArea: View {
         case "hosts": machines
         case "mobile": mobile
         case "automation": browser
+        case "computer_use": remoteDesktop
         default: registry
         }
       }.disabled(busy)
@@ -203,6 +205,7 @@ private struct WorkArea: View {
     case "skills", "memory", "hosts": run("list")
     case "mcp": if s.project.isMac { run("list") }
     case "automation": run("list") { content = $0.text ?? "" }
+    case "computer_use": if !s.project.isMac && s.project.device == "Windows" { run("status") { applyDesktopMeta($0) } }
     case "collab": destination = others.first?.id ?? ""
     default: break
     }
@@ -642,6 +645,99 @@ private struct WorkArea: View {
           Text(web.url).textSelection(.enabled)
           Button("打开预览") { if let url = URL(string: web.url) { NSWorkspace.shared.open(url) } }
           Button("关闭服务") { web.stop() }
+        }
+      }
+    }
+  }
+  func applyDesktopMeta(_ data: PanelData) {
+    if let img = data.image, let raw = Data(base64Encoded: img), let ns = NSImage(data: raw) {
+      picture = ns
+    }
+    if let m = data.meta {
+      let info = "Session \(m["service_session"] ?? "0") → Session \(m["session_id"] ?? "?") · \(m["driver"] ?? "offline")"
+      if !info.isEmpty { filter = info }
+      if let dom = m["domains"], content.isEmpty { content = dom }
+    }
+  }
+  func jsonString(_ dict: [String: Any]) -> String {
+    guard let data = try? JSONSerialization.data(withJSONObject: dict) else { return "{}" }
+    return String(decoding: data, as: UTF8.self)
+  }
+  var remoteDesktop: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      if s.project.isMac || s.project.device != "Windows" {
+        hint("请选择远程 Windows 项目以使用 Session 0 ↔ 授权本地 IPC ↔ Session 1 的远程 Computer Use。")
+      } else {
+        desktopStatusBar
+        desktopControlsBar
+        if let pic = picture {
+          Image(nsImage: pic).resizable().scaledToFit()
+            .frame(maxHeight: 230)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.2)))
+        }
+        if !preview.isEmpty {
+          ScrollView {
+            Text(preview).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }.frame(maxHeight: 110)
+        }
+        desktopWindowsList
+      }
+    }
+  }
+  var desktopStatusBar: some View {
+    HStack(spacing: 8) {
+      Label(filter.isEmpty ? "Session 0 → Session 1" : filter, systemImage: "display")
+        .font(.callout).foregroundStyle(.secondary)
+      Spacer()
+      Button("检测代理") { run("status") { applyDesktopMeta($0) } }
+      Button("窗口列表") { run("windows") }
+      Button("全屏截图") {
+        run("screenshot") { applyDesktopMeta($0) }
+      }
+      Button("紧急停止", role: .destructive) { run("stop") }
+    }
+  }
+  var desktopControlsBar: some View {
+    HStack(spacing: 8) {
+      TextField("URL (https://...) 或输入文本", text: $name)
+      Button("打开网页") {
+        confirm("在 Windows Session 1 隔离浏览器中打开 \(name)？") {
+          let body = jsonString(["url": name])
+          run("browser", ["sub": "browser_open", "body": body]) { preview = $0.text ?? "" }
+        }
+      }
+      Button("输入文本") {
+        confirm("向 Windows Session 1 活动窗口输入文本？") {
+          let body = jsonString(["text": name])
+          run("input", ["sub": "key_type", "body": body]) { preview = $0.text ?? "" }
+        }
+      }
+      Button("允许全部能力") {
+        confirm("在远端策略中开启截图、浏览器、鼠标键盘与 Computer Use？") {
+          let body = jsonString([
+            "screenshot_enabled": true, "browser_enabled": true,
+            "input_enabled": true, "computer_use_enabled": true,
+          ])
+          run("policy", ["body": body]) { applyDesktopMeta($0) }
+        }
+      }
+    }
+  }
+  var desktopWindowsList: some View {
+    ScrollView {
+      LazyVStack(spacing: 4) {
+        ForEach(rows) { r in
+          HStack {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(r.title).lineLimit(1)
+              Text(r.detail ?? "").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("置顶") { run("focus", ["key": r.id]) }
+            Button("截图") { run("screenshot", ["key": r.id]) { applyDesktopMeta($0) } }
+          }.padding(.vertical, 4)
+          Divider()
         }
       }
     }

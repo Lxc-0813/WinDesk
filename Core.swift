@@ -174,7 +174,8 @@ struct PanelRow: Decodable, Identifiable {
   var detail: String?, body: String?, kind: String?, active: Bool?, path: String?
 }
 struct PanelData: Decodable {
-  var rows: [PanelRow]?, note: String?, text: String?, image: String?, ready: Bool?
+  var rows: [PanelRow]?, note: String?, text: String?, image: String?, ready: Bool?,
+    meta: [String: String]?
 }
 struct Response: Decodable {
   var panel: PanelData?

@@ -210,6 +210,7 @@ struct Side: View {
         Mini(icon: "sparkles", tip: "Skills 技能") { s.modal = "skills" }
         Mini(icon: "puzzlepiece.extension", tip: "MCP 插件") { s.modal = "mcp" }
         Mini(icon: "cursorarrow.click.2", tip: "自动化") { s.modal = "automation" }
+        Mini(icon: "display", tip: "远程桌面 / Computer Use") { s.modal = "computer_use" }
         Mini(icon: "brain", tip: "长期记忆") { s.modal = "memory" }
         Mini(icon: "point.3.connected.trianglepath.dotted", tip: "双机协同") { s.modal = "collab" }
         Mini(icon: "iphone", tip: "移动端") { s.modal = "mobile" }

@@ -153,12 +153,106 @@ def files(w,a):
     return result
 
 
+def computer_use(w, a):
+    check(not w.LOCAL and w.DEVICE == 'Windows', '请选择远程 Windows 项目。本机 Mac 不使用 Windows Session 0/1 桌面代理。')
+    act = a['action']
+    if act == 'status':
+        req = dict(op='health', params={})
+    elif act == 'policy':
+        raw = json.loads(a.get('body') or '{}')
+        req = dict(op='policy_set', params=raw)
+    elif act == 'windows':
+        req = dict(op='list_windows', params={})
+    elif act == 'focus':
+        req = dict(op='focus_window', params=dict(hwnd=int(a['key'])))
+    elif act == 'screenshot':
+        params = {}
+        if a.get('key'):
+            params['hwnd'] = int(a['key'])
+        req = dict(op='screenshot', params=params)
+    elif act == 'browser':
+        sub = a.get('sub') or 'browser_status'
+        params = json.loads(a.get('body') or '{}')
+        req = dict(op=sub, params=params)
+    elif act == 'input':
+        sub = a.get('sub') or 'mouse_click'
+        params = json.loads(a.get('body') or '{}')
+        req = dict(op=sub, params=params)
+    elif act == 'run':
+        steps = json.loads(a.get('body') or '[]')
+        req = dict(op='computer_use_run', params=dict(steps=steps, capture_after=True))
+    elif act == 'stop':
+        req = dict(op='stop', params={})
+    else:
+        raise ValueError('不支持的远程桌面操作: ' + str(act))
+
+    proc = subprocess.run(
+        ['/bin/zsh', '-f', str(w.BUNDLE / 'ssh.zsh'), 'desktop-op'],
+        cwd=w.DIR, env=w.ssh_env(), input=w.dump(req).encode('utf-8'),
+        capture_output=True, timeout=50,
+    )
+    try:
+        res = json.loads(proc.stdout)
+    except ValueError:
+        raise ValueError('无法连接 Windows 桌面代理。' + w.scrub(proc.stderr.decode('utf8', 'replace'))[-180:])
+    check(not res.get('error'), res.get('error'))
+
+    if act in ('status', 'policy'):
+        pol = res.get('policy') or {}
+        agent = res.get('agent') or {}
+        svc = res.get('service') or {}
+        meta = dict(
+            computer_use='yes' if pol.get('computer_use_enabled') else 'no',
+            screenshot='yes' if pol.get('screenshot_enabled') else 'no',
+            browser='yes' if pol.get('browser_enabled') else 'no',
+            input='yes' if pol.get('input_enabled') else 'no',
+            domains='\n'.join(pol.get('allowed_domains') or []),
+            session_id=str(agent.get('session_id', '')),
+            service_session=str(svc.get('session_id', '')),
+            driver=str(agent.get('driver', '')),
+        )
+        rows = [
+            dict(
+                id=str(i),
+                title=f"{e.get('op', '')} · {'OK' if e.get('ok') else 'DENIED'}",
+                detail=w.scrub(str(e.get('detail', '')))[:160],
+            )
+            for i, e in enumerate(res.get('audit') or [])
+        ]
+        note = 'Session 0 ↔ Session 1 桌面代理已就绪' if res.get('ok') else (res.get('error') or '策略已更新')
+        return dict(ready=bool(res.get('ok')), note=note, meta=meta, rows=rows)
+    if act == 'windows':
+        rows = [
+            dict(
+                id=str(win['hwnd']),
+                title=w.scrub(win.get('title', '')),
+                detail=f"{win.get('process', '')} · {win.get('width', 0)}×{win.get('height', 0)}",
+                active=bool(win.get('active')),
+            )
+            for win in (res.get('windows') or [])
+        ]
+        return dict(rows=rows, note=f'发现 {len(rows)} 个可见窗口')
+    if act == 'screenshot' or (act == 'browser' and a.get('sub') == 'browser_screenshot'):
+        return dict(
+            image=res.get('image_b64', ''),
+            meta=dict(width=str(res.get('width', '')), height=str(res.get('height', ''))),
+            note='已获取 Session 1 截图',
+        )
+    if act == 'run':
+        img = (res.get('screenshot') or {}).get('image_b64')
+        text = w.scrub(json.dumps(res.get('steps') or [], ensure_ascii=False, indent=2))
+        return dict(text=text, image=img, note='Computer Use 步骤已执行')
+    return dict(text=w.scrub(json.dumps(res, ensure_ascii=False, indent=2)), note='操作已执行')
+
+
 def handle(w,a):
     section, act = a['section'], a['action']
     if section in ('skills','memory','mcp'):
         return registry(w,a)
     if section in ('files','git'):
         return files(w,a)
+    if section == 'computer_use':
+        return computer_use(w,a)
     if section=='tasks':
         check(not w.LOCAL and w.HOST is w.PRIMARY, '请切换到默认 Windows 主机')
         probe=w.service_call(dict(op='probe',path=w.WIN,project=a['project'],codex=w.HOST['codex']))
