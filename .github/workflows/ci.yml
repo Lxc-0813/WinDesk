@@ -2,12 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/**]
+    branches: [main]
   pull_request:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -25,6 +25,7 @@ jobs:
           /usr/bin/python3 test.py
           /usr/bin/python3 test_resident.py
           /usr/bin/python3 test_workbench.py -v
+          /usr/bin/python3 test_desktop.py -v
           /usr/bin/python3 -m unittest discover -p "test_hosts.py" -v
           /usr/bin/python3 -m unittest discover -p "test_files.py" -v
           /usr/bin/python3 -m unittest discover -p "test_features.py" -v
@@ -59,7 +60,7 @@ jobs:
       - name: PowerShell AST syntax checks
         shell: pwsh
         run: |
-          $files = @('route.ps1', 'resident-relay.ps1', 'install-resident.ps1', 'resident-setup.ps1', 'remote-helper.ps1')
+          $files = @('route.ps1', 'resident-relay.ps1', 'install-resident.ps1', 'resident-setup.ps1', 'remote-helper.ps1', 'desktop-relay.ps1', 'install-desktop-agent.ps1')
           foreach ($f in $files) {
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$null, [ref]$errors) | Out-Null
@@ -68,6 +69,7 @@ jobs:
           }
       - name: Run cross-platform Python tests
         run: |
+          python test_desktop.py -v
           python -m unittest discover -p "test_hosts.py" -v
           python -m unittest discover -p "test_files.py" -v
           python -m unittest discover -p "test_features.py" -v

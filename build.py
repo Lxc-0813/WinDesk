@@ -55,6 +55,8 @@ def build(settings, work):
         "desk.py", "macenv.py", "common.py", "hosts.py", "files_git.py",
         "governance.py", "ecosystem.py", "automation.py", "memory.py",
         "project_io.py", "workbench.py", "agents.py", "orchestrator.py", "companion.py",
+        "desktop_ipc.py", "desktop_win32.py", "desktop_browser.py",
+        "desktop_service.py", "desktop_agent.py", "desktop-relay.ps1",
         "remote-helper.py", "remote-helper.ps1", "route.ps1",
         "resident-relay.ps1", "ssh.zsh", "AppIcon.icns",
     ):
@@ -93,7 +95,13 @@ def build(settings, work):
             if f.is_file():
                 z.write(f, f.relative_to(work))
     with zipfile.ZipFile(BUILD / "WinDeskPreview-Resident.zip", "w", zipfile.ZIP_DEFLATED) as worker:
-        for name in ("desk.py", "common.py", "resident.py", "governance.py", "install-resident.ps1", "RESIDENT.md"):
+        for name in (
+            "desk.py", "common.py", "automation.py", "resident.py", "governance.py",
+            "desktop_ipc.py", "desktop_win32.py", "desktop_browser.py",
+            "desktop_service.py", "desktop_agent.py", "desktop-relay.ps1",
+            "install-resident.ps1", "install-desktop-agent.ps1",
+            "RESIDENT.md", "DESKTOP_AGENT.md",
+        ):
             worker.write(ROOT / name, name)
     raw = archive.read_bytes()
     header = (ROOT / "install.zsh").read_text().replace("@@HASH@@", hashlib.sha256(raw).hexdigest())

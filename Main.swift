@@ -437,7 +437,10 @@ struct Sheet: View {
         picker
       } else if s.modal == "settings" {
         settings
-      } else if ["skills", "mcp", "automation", "memory", "collab", "hosts", "tasks", "mobile", "files", "git"].contains(s.modal) {
+      } else if [
+        "skills", "mcp", "automation", "memory", "collab", "hosts", "tasks", "mobile", "files",
+        "git", "computer_use",
+      ].contains(s.modal) {
         WorkbenchSheet(s: s, section: s.modal)
       } else {
         VStack(alignment: .leading, spacing: 16) {
@@ -460,7 +463,10 @@ struct Sheet: View {
     }.textFieldStyle(.roundedBorder).padding(25).frame(
       width: s.modal == "add"
         ? 550
-        : ["skills", "mcp", "automation", "memory", "collab", "hosts", "tasks", "mobile", "files", "git"].contains(s.modal)
+        : [
+          "skills", "mcp", "automation", "memory", "collab", "hosts", "tasks", "mobile", "files",
+          "git", "computer_use",
+        ].contains(s.modal)
           ? 864 : 430)
   }
 }

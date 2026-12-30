@@ -52,6 +52,9 @@ elif [[ "${1:-}" == resident-setup ]]; then
 elif [[ "${1:-}" == resident ]]; then
   relay=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/resident-relay.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
   remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $relay"
+elif [[ "${1:-}" == desktop-op ]]; then
+  relay=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/desktop-relay.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
+  remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $relay"
 elif [[ "${1:-}" == linux-resident ]]; then
   remote "/usr/bin/python3 -I \$HOME/.local/share/windesk-resident/resident.py relay"
 elif [[ "${1:-}" == linux-app-server ]]; then
