@@ -3,8 +3,11 @@ import json
 import os
 import tempfile
 import unittest
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _paths  # noqa: F401
 import common
 import hosts
 

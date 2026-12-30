@@ -4,6 +4,8 @@ emulate -L zsh
 setopt pipefail
 umask 077
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+script_dir=${0:h}
+ps1() { [[ -r "$script_dir/$1" ]] && print -r -- "$script_dir/$1" || print -r -- "$script_dir/windows/$1"; }
 fail() { print -ru2 -- "$1"; exit 1; }
 ip=${WIN_WORKER_IP:?}
 port=${WINDESK_PORT:-22}
@@ -33,7 +35,7 @@ extra=()
 if [[ "${1:-}" == route ]]; then
   local_port=${2:?}
   [[ "$local_port" == <1024-65535> ]] || fail '端口错误。'
-  probe=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/route.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
+  probe=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "$(ps1 route.ps1)" | /usr/bin/base64 | tr -d '\n') || exit 1
   route=$(remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $probe" </dev/null | tr -d '\r') || exit 1
   if [[ "$route" == NO_ROUTE || "$route" == NO_LISTENER ]]; then
     print -r -- "$route"
@@ -47,13 +49,13 @@ if [[ "${1:-}" == route ]]; then
   hold=$(print -rn -- "[Console]::WriteLine('READY $model'); [void][Console]::ReadLine()" | /usr/bin/iconv -f UTF-8 -t UTF-16LE | /usr/bin/base64 | tr -d '\n') || exit 1
   remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $hold"
 elif [[ "${1:-}" == resident-setup ]]; then
-  setup=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/resident-setup.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
+  setup=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "$(ps1 resident-setup.ps1)" | /usr/bin/base64 | tr -d '\n') || exit 1
   remote "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand $setup"
 elif [[ "${1:-}" == resident ]]; then
-  relay=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/resident-relay.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
+  relay=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "$(ps1 resident-relay.ps1)" | /usr/bin/base64 | tr -d '\n') || exit 1
   remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $relay"
 elif [[ "${1:-}" == desktop-op ]]; then
-  relay=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "${0:h}/desktop-relay.ps1" | /usr/bin/base64 | tr -d '\n') || exit 1
+  relay=$(/usr/bin/iconv -f UTF-8 -t UTF-16LE "$(ps1 desktop-relay.ps1)" | /usr/bin/base64 | tr -d '\n') || exit 1
   remote "powershell.exe -NoProfile -NonInteractive -EncodedCommand $relay"
 elif [[ "${1:-}" == linux-resident ]]; then
   remote "/usr/bin/python3 -I \$HOME/.local/share/windesk-resident/resident.py relay"

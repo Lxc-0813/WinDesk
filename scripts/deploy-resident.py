@@ -5,21 +5,26 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+ROOT = SCRIPT_DIR.parent
+sys.path.insert(0, str(SCRIPT_DIR))
 import build
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--install', action='store_true')
 args = parser.parse_args()
-host = build.config(Path('host.local.json'))
+host = build.config(ROOT / 'host.local.json')
 env = dict(os.environ, WIN_WORKER_IP=host['address'])
 for key in ['user','known_host','host_fingerprint','mac_fingerprint','codex']:
     env['WINDESK_'+key.upper()] = host[key]
 payload = dict(op='check')
 if args.install:
     payload.update(op='install',codex=host['codex'],
-                   archive=base64.b64encode(Path('.build/WinDeskPreview-Resident.zip').read_bytes()).decode())
+                   archive=base64.b64encode((ROOT / '.build/WinDeskPreview-Resident.zip').read_bytes()).decode())
 try:
-    result = subprocess.run(['/bin/zsh','-f','ssh.zsh','resident-setup'],
+    result = subprocess.run(['/bin/zsh','-f',str(SCRIPT_DIR / 'ssh.zsh'),'resident-setup'],
                             input=(json.dumps(payload)+'\n').encode(), env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=90)
     response = json.loads(result.stdout)

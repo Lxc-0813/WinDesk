@@ -10,6 +10,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _paths
 import macenv
 
 requests = []
@@ -36,7 +38,8 @@ class Handler(BaseHTTPRequestHandler):
         event('response.completed',response=dict(id='resp_test',output=[item],status='completed',
             usage=dict(input_tokens=10,output_tokens=4,total_tokens=14)))
 
-with tempfile.TemporaryDirectory(dir=Path('.build').resolve()) as td:
+(_paths.ROOT / '.build').mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory(dir=(_paths.ROOT / '.build').resolve()) as td:
     home=Path(td)
     os.environ['HOME']=td
     os.environ['CODEX_HOME']=str(home/'.codex')
@@ -47,8 +50,8 @@ with tempfile.TemporaryDirectory(dir=Path('.build').resolve()) as td:
     (old/'auth.json').write_text('{"OPENAI_API_KEY":"unused_test_sentinel"}')
     old_state={f.name:f.read_bytes() for f in old.iterdir()}
     for f in ['macenv.py','desk.py','common.py','workbench.py','ecosystem.py','memory.py','automation.py','hosts.py','companion.py','project_io.py']:
-        shutil.copy(f,home)
-    shutil.copy('host.example.json',home/'host.json')
+        shutil.copy(_paths.BACKEND / f, home)
+    shutil.copy(_paths.ROOT / 'host.example.json', home / 'host.json')
     script=home/'ssh.zsh'
     script.write_text("echo NO_ROUTE")
     cli=['/usr/bin/python3','-I',str(home/'desk.py')]

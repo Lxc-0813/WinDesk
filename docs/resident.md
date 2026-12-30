@@ -1,6 +1,6 @@
 # Windows 常驻执行
 
-> 预览功能。通过了本地模拟测试，仍需 Windows 真机验收。Mac 和 Windows 组件分开安装，常规 SSH 对话无需安装此服务。如需远程 Windows Computer Use（Session 0 ↔ 授权本地 IPC ↔ Session 1），请另见 [桌面代理指南](DESKTOP_AGENT.md)。
+> 预览功能。通过了本地模拟测试，仍需 Windows 真机验收。Mac 和 Windows 组件分开安装，常规 SSH 对话无需安装此服务。如需远程 Windows Computer Use（Session 0 ↔ 授权本地 IPC ↔ Session 1），请另见 [桌面代理指南](desktop-agent.md)。
 
 ## 安装
 
@@ -29,7 +29,7 @@ Windows 休眠、关机、注销或供应商故障可能中断任务。旧 SSH �
 
 ## 验收与停用
 
-运行 `python3 test_resident.py` 可在临时目录模拟离线、重连和重复提交。真实验收时发送持续数分钟的 Windows 测试任务，确认接收后关闭 Mac，在 Windows 核实进度继续。打开 WinDesk 核对原会话的命令、文件变化、回复及执行次数，再测试提问、补充、停止与断网恢复。
+运行 `python3 tests/test_resident.py` 可在临时目录模拟离线、重连和重复提交。真实验收时发送持续数分钟的 Windows 测试任务，确认接收后关闭 Mac，在 Windows 核实进度继续。打开 WinDesk 核对原会话的命令、文件变化、回复及执行次数，再测试提问、补充、停止与断网恢复。
 
 如需停用，先等待所有任务结束，然后在 Windows PowerShell 执行以下命令。操作会保留本地数据。
 

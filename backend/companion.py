@@ -104,7 +104,10 @@ def revoke_device(root, device_id):
 
 
 def make_server(root, bind='127.0.0.1', port=0, tasks_fn=None, stop_fn=None):
-    web_html = Path(__file__).resolve().parent / 'mobile' / 'web' / 'index.html'
+    here = Path(__file__).resolve().parent
+    web_html = here / 'mobile' / 'web' / 'index.html'
+    if not web_html.is_file():
+        web_html = here.parent / 'mobile' / 'web' / 'index.html'
 
     pair_lock = threading.Lock()
 

@@ -9,22 +9,21 @@
 3. 新对话使用 `thread/start`，续聊使用 `thread/resume`。校验返回的目录和沙箱权限后，`turn/start` 才会发送任务。
 4. 客户端合并文字增量、命令输出和文件变更事件，写入本地缓存。界面约每 300 毫秒刷新一次。停止按钮发出 `turn/interrupt` 请求。
 
-在此基础上，仓库还包含两条可选扩展链路：Windows/Linux 常驻任务队列（见 [RESIDENT.md](../RESIDENT.md)）和 Session 0 后台服务 ↔ 授权本地 IPC ↔ Session 1 桌面代理的远程桌面与 Computer Use 链路（见 [DESKTOP_AGENT.md](../DESKTOP_AGENT.md)）。
+在此基础上，仓库还包含两条可选扩展链路：Windows/Linux 常驻任务队列（见 [resident.md](resident.md)）和 Session 0 后台服务 ↔ 授权本地 IPC ↔ Session 1 桌面代理的远程桌面与 Computer Use 链路（见 [desktop-agent.md](desktop-agent.md)）。
 
 ## 代码结构
 
-| 文件 | 职责 |
+| 目录 / 文件 | 职责 |
 | --- | --- |
-| [Main.swift](../Main.swift) · [Chat.swift](../Chat.swift) · [WorkbenchViews.swift](../WorkbenchViews.swift) | 原生窗口、输入法、项目侧栏、消息渲染与工作台界面 |
-| [Core.swift](../Core.swift) | 选择会话、管理草稿、合并本地及远程历史、协调状态 |
-| [desk.py](../desk.py) · [ssh.zsh](../ssh.zsh) · [common.py](../common.py) | 任务生命周期、事件处理、SSH 配对传输与公共工具 |
-| [macenv.py](../macenv.py) · [route.ps1](../route.ps1) | Mac 本机独立环境和 Windows 路由核对 |
-| [workbench.py](../workbench.py) · [project_io.py](../project_io.py) · [hosts.py](../hosts.py) · [files_git.py](../files_git.py) · [governance.py](../governance.py) · [ecosystem.py](../ecosystem.py) · [automation.py](../automation.py) · [memory.py](../memory.py) · [agents.py](../agents.py) · [orchestrator.py](../orchestrator.py) · [companion.py](../companion.py) | 工作台模块：文件读写、Git 差异、多主机管理、治理审批、Skills/MCP、项目记忆、双机协同与移动预览服务 |
-| [resident.py](../resident.py) · [deploy-resident.py](../deploy-resident.py) · [resident-relay.ps1](../resident-relay.ps1) · [resident-setup.ps1](../resident-setup.ps1) · [install-resident.ps1](../install-resident.ps1) · [install-resident-linux.sh](../install-resident-linux.sh) · [remote-helper.ps1](../remote-helper.ps1) · [remote-helper.py](../remote-helper.py) | Windows/Linux 常驻执行服务与远端辅助脚本 |
-| [desktop_ipc.py](../desktop_ipc.py) · [desktop_service.py](../desktop_service.py) · [desktop_agent.py](../desktop_agent.py) · [desktop_win32.py](../desktop_win32.py) · [desktop_browser.py](../desktop_browser.py) · [desktop-relay.ps1](../desktop-relay.ps1) · [install-desktop-agent.ps1](../install-desktop-agent.ps1) | Session 0 后台服务、授权本地 IPC 与 Session 1 远程桌面代理 |
+| [macos/Main.swift](../macos/Main.swift) · [macos/Chat.swift](../macos/Chat.swift) · [macos/WorkbenchViews.swift](../macos/WorkbenchViews.swift) · [macos/Core.swift](../macos/Core.swift) | 原生 macOS 窗口、输入法、项目侧栏、消息渲染、工作台界面与会话状态管理 |
+| [backend/desk.py](../backend/desk.py) · [backend/common.py](../backend/common.py) · [backend/macenv.py](../backend/macenv.py) | 任务生命周期、事件处理、公共工具与 Mac 本机隔离环境 |
+| [backend/workbench.py](../backend/workbench.py) · [backend/project_io.py](../backend/project_io.py) · [backend/hosts.py](../backend/hosts.py) · [backend/files_git.py](../backend/files_git.py) · [backend/governance.py](../backend/governance.py) · [backend/ecosystem.py](../backend/ecosystem.py) · [backend/automation.py](../backend/automation.py) · [backend/memory.py](../backend/memory.py) · [backend/agents.py](../backend/agents.py) · [backend/orchestrator.py](../backend/orchestrator.py) · [backend/companion.py](../backend/companion.py) | 工作台模块：文件读写、Git 差异、多主机管理、治理审批、Skills/MCP、项目记忆、双机协同与移动预览服务 |
+| [backend/resident.py](../backend/resident.py) · [backend/remote-helper.py](../backend/remote-helper.py) · [scripts/windows/](../scripts/windows) · [scripts/linux/](../scripts/linux) | Windows/Linux 常驻执行服务与远端辅助脚本 |
+| [backend/desktop_ipc.py](../backend/desktop_ipc.py) · [backend/desktop_service.py](../backend/desktop_service.py) · [backend/desktop_agent.py](../backend/desktop_agent.py) · [backend/desktop_win32.py](../backend/desktop_win32.py) · [backend/desktop_browser.py](../backend/desktop_browser.py) | Session 0 后台服务、授权本地 IPC 与 Session 1 远程桌面代理 |
 | [mobile/web/index.html](../mobile/web/index.html) · [mobile/WinDeskMobile/Package.swift](../mobile/WinDeskMobile/Package.swift) | 本地只读移动预览页与 iOS Swift Package 客户端原型 |
-| [Makefile](../Makefile) · [build.py](../build.py) · [install.zsh](../install.zsh) · [host.example.json](../host.example.json) · [.github/workflows/release.yml](../.github/workflows/release.yml) | 检查配置、编译、签名、DMG/ZIP 发布打包与 CI 流程 |
-| [test.py](../test.py) · [test_build.py](../test_build.py) · [test_mac.py](../test_mac.py) · [test_resident.py](../test_resident.py) · [test_desktop.py](../test_desktop.py) · [test_workbench.py](../test_workbench.py) · [test_hosts.py](../test_hosts.py) · [test_files.py](../test_files.py) · [test_features.py](../test_features.py) · [test_ecosystem.py](../test_ecosystem.py) · [test_collab.py](../test_collab.py) · [test_companion.py](../test_companion.py) · [mock.py](../mock.py) · [integration.sh](../integration.sh) | 离线协议/单元测试与 Swift 集成测试 |
+| [assets/AppIcon.icns](../assets/AppIcon.icns) · [assets/preview.png](../assets/preview.png) | 应用图标与 README 界面预览图 |
+| [Makefile](../Makefile) · [scripts/build.py](../scripts/build.py) · [scripts/deploy-resident.py](../scripts/deploy-resident.py) · [scripts/install.zsh](../scripts/install.zsh) · [scripts/ssh.zsh](../scripts/ssh.zsh) · [host.example.json](../host.example.json) · [.github/workflows/release.yml](../.github/workflows/release.yml) | 检查配置、编译、签名、DMG/ZIP 发布打包、SSH 传输与 CI 流程 |
+| [tests/](../tests)（`test.py` · `test_build.py` · `test_mac.py` · `test_resident.py` · `test_desktop.py` · `test_workbench.py` · `test_hosts.py` · `test_files.py` · `test_features.py` · `test_ecosystem.py` · `test_collab.py` · `test_companion.py` · `mock.py` · `integration.sh`） | 离线协议/单元测试与 Swift 集成测试 |
 
 ## 使用边界
 

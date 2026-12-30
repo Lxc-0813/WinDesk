@@ -17,24 +17,25 @@ jobs:
       - uses: actions/checkout@v4
       - name: Shell syntax checks
         run: |
-          /bin/zsh -n ssh.zsh
-          /bin/zsh -n install.zsh
-          /bin/sh -n install-resident-linux.sh
+          /bin/zsh -n scripts/ssh.zsh
+          /bin/zsh -n scripts/install.zsh
+          /bin/sh -n scripts/linux/install-resident-linux.sh
+          /bin/sh -n tests/integration.sh
       - name: Run Python unit and protocol tests
         run: |
-          /usr/bin/python3 test.py
-          /usr/bin/python3 test_build.py -v
-          /usr/bin/python3 test_resident.py
-          /usr/bin/python3 test_workbench.py -v
-          /usr/bin/python3 test_desktop.py -v
-          /usr/bin/python3 -m unittest discover -p "test_hosts.py" -v
-          /usr/bin/python3 -m unittest discover -p "test_files.py" -v
-          /usr/bin/python3 -m unittest discover -p "test_features.py" -v
-          /usr/bin/python3 -m unittest discover -p "test_ecosystem.py" -v
-          /usr/bin/python3 -m unittest discover -p "test_collab.py" -v
-          /usr/bin/python3 -m unittest discover -p "test_companion.py" -v
+          /usr/bin/python3 tests/test.py
+          /usr/bin/python3 tests/test_build.py -v
+          /usr/bin/python3 tests/test_resident.py
+          /usr/bin/python3 tests/test_workbench.py -v
+          /usr/bin/python3 tests/test_desktop.py -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_hosts.py" -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_files.py" -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_features.py" -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_ecosystem.py" -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_collab.py" -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_companion.py" -v
       - name: Run Swift integration tests
-        run: /bin/sh integration.sh
+        run: /bin/sh tests/integration.sh
       - name: Build and codesign macOS app (synthetic CI config)
         run: |
           /usr/bin/python3 -c '
@@ -44,13 +45,13 @@ jobs:
           cfg["mac_fingerprint"] = "SHA256:" + "B"*43
           json.dump(cfg, open("/tmp/host.ci.json", "w"))
           '
-          /usr/bin/python3 build.py --config /tmp/host.ci.json
+          /usr/bin/python3 scripts/build.py --config /tmp/host.ci.json
           test -f .build/WinDeskPreview.zip
           test -f .build/WinDeskPreview-Resident.zip
           test -f .build/InstallWinDeskPreview.command
       - name: Build and verify macOS release package (DMG + ZIP + checksums)
         run: |
-          /usr/bin/python3 build.py --release --version 3.0.1 --build-number 1 --dmg --out-dir .build/release-ci
+          /usr/bin/python3 scripts/build.py --release --version 3.0.1 --build-number 1 --dmg --out-dir .build/release-ci
           (cd .build/release-ci && shasum -a 256 -c SHA256SUMS.txt)
           ditto -x -k .build/release-ci/WinDeskPreview-3.0.1-macos-arm64.zip /tmp/windesk-release-verify
           codesign --verify --strict --deep "/tmp/windesk-release-verify/WinDesk Preview.app"
@@ -71,7 +72,15 @@ jobs:
       - name: PowerShell AST syntax checks
         shell: pwsh
         run: |
-          $files = @('route.ps1', 'resident-relay.ps1', 'install-resident.ps1', 'resident-setup.ps1', 'remote-helper.ps1', 'desktop-relay.ps1', 'install-desktop-agent.ps1')
+          $files = @(
+            'scripts/windows/route.ps1',
+            'scripts/windows/resident-relay.ps1',
+            'scripts/windows/install-resident.ps1',
+            'scripts/windows/resident-setup.ps1',
+            'scripts/windows/remote-helper.ps1',
+            'scripts/windows/desktop-relay.ps1',
+            'scripts/windows/install-desktop-agent.ps1'
+          )
           foreach ($f in $files) {
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$null, [ref]$errors) | Out-Null
@@ -80,11 +89,11 @@ jobs:
           }
       - name: Run cross-platform Python tests
         run: |
-          python test_desktop.py -v
-          python test_build.py -v
-          python -m unittest discover -p "test_hosts.py" -v
-          python -m unittest discover -p "test_files.py" -v
-          python -m unittest discover -p "test_features.py" -v
-          python -m unittest discover -p "test_ecosystem.py" -v
-          python -m unittest discover -p "test_collab.py" -v
-          python -m unittest discover -p "test_companion.py" -v
+          python tests/test_desktop.py -v
+          python tests/test_build.py -v
+          python -m unittest discover -s tests -p "test_hosts.py" -v
+          python -m unittest discover -s tests -p "test_files.py" -v
+          python -m unittest discover -s tests -p "test_features.py" -v
+          python -m unittest discover -s tests -p "test_ecosystem.py" -v
+          python -m unittest discover -s tests -p "test_collab.py" -v
+          python -m unittest discover -s tests -p "test_companion.py" -v

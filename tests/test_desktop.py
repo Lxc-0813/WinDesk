@@ -12,6 +12,7 @@ import time
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _paths  # noqa: F401
 import desktop_agent
 import desktop_ipc
 import desktop_service

@@ -1,12 +1,14 @@
-import json, tempfile, subprocess as sp, time, shutil, os
+import json, tempfile, subprocess as sp, time, shutil, os, sys
 from pathlib import Path
-base = Path.cwd()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _paths
+base = _paths.ROOT
 tmp = tempfile.TemporaryDirectory()
 h = Path(tmp.name)
-for f in ('desk.py', 'mock.py'):
-    shutil.copy(f, h)
+shutil.copy(_paths.BACKEND / 'desk.py', h)
+shutil.copy(_paths.TESTS / 'mock.py', h)
 (h / 'ssh.zsh').write_text('exec /usr/bin/python3 -I "${0:h}/mock.py"')
-shutil.copy('host.example.json', h / 'host.json')
+shutil.copy(_paths.ROOT / 'host.example.json', h / 'host.json')
 cwd = 'C:\\Projects\\AI-Worker'
 
 def call(op, project='main', path=cwd, **args):
@@ -70,7 +72,7 @@ print('recovery passed')
 
 # Validate the pairing template without SSH, user credentials or the real host.
 import build
-paired = json.loads(Path("host.example.json").read_bytes())
+paired = json.loads((_paths.ROOT / "host.example.json").read_bytes())
 for field in ("mac_fingerprint", "host_fingerprint"):
     paired[field] = "SHA256:" + "A" * 43
 example = h / "pairing.json"

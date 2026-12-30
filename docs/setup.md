@@ -53,7 +53,7 @@ make build
 .build/InstallWinDeskPreview.command
 ```
 
-构建脚本生成本地签名的 `.build/WinDeskPreview.zip` 和安装器。安装器只写入 `~/Applications/WinDesk Preview.app`，遇到不同内容的已有预览版时会停止。也可以用 `python3 build.py --config /path/to/host.local.json` 指定仓库外的配对文件。
+构建脚本生成本地签名的 `.build/WinDeskPreview.zip` 和安装器。安装器只写入 `~/Applications/WinDesk Preview.app`，遇到不同内容的已有预览版时会停止。也可以用 `python3 scripts/build.py --config /path/to/host.local.json` 指定仓库外的配对文件。
 
 > [!CAUTION]
 > **请勿分享本机构建产物。** 它们包含配对地址、用户名、指纹和路径。源码仓库仅保留示例配置。更换主机需更新配置并重新构建。只有地址变化时，可以点击左下角的主机设置修改并重测。
@@ -80,5 +80,5 @@ make build
 延伸阅读：
 
 - [本机 Mac 模式与路由隔离](mac-mode.md)
-- [Windows 常驻服务指南](../RESIDENT.md)
-- [远程桌面代理指南](../DESKTOP_AGENT.md)
+- [Windows 常驻服务指南](resident.md)
+- [远程桌面代理指南](desktop-agent.md)

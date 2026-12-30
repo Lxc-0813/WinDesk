@@ -1,8 +1,11 @@
 """Tests for 2.1 Skills, 2.2 MCP, 2.3 Automation & 2.4 Local Long-Term Memory."""
 import tempfile
 import unittest
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _paths  # noqa: F401
 import automation
 import ecosystem
 import memory

@@ -8,17 +8,20 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _paths
+
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     mac, win = root/'mac', root/'win'
     for folder in (mac, win):
         folder.mkdir()
-        shutil.copy('desk.py', folder)
-        shutil.copy('host.example.json', folder/'host.json')
-    for name in 'workbench ecosystem common memory hosts project_io companion automation'.split():
-        shutil.copy(name+'.py',mac)
-    for name in ['resident.py','mock.py']:
-        shutil.copy(name, win)
+        shutil.copy(_paths.BACKEND / 'desk.py', folder)
+        shutil.copy(_paths.ROOT / 'host.example.json', folder/'host.json')
+    for name in 'workbench ecosystem memory common hosts project_io companion automation'.split():
+        shutil.copy(_paths.BACKEND / (name+'.py'), mac)
+    shutil.copy(_paths.BACKEND / 'resident.py', win)
+    shutil.copy(_paths.TESTS / 'mock.py', win)
     (win/'ssh.zsh').write_text('exec /usr/bin/python3 -I "${0:h}/mock.py"')
     (mac/'ssh.zsh').write_text('[[ "$1" == resident ]] || exit 1\nexec /usr/bin/python3 -I "${0:h}/../win/resident.py" relay')
     env = dict(os.environ, HOME=tmp)

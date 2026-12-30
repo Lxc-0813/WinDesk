@@ -1,8 +1,8 @@
-> 本文记录合并前的开发计划与测试状态。当前预览版入口、隔离目录和待办以 [README](README.md) 为准。
+> 本文记录合并前的开发计划与测试状态。当前预览版入口、隔离目录和待办以 [README](../README.md) 为准。
 
 # WinDesk 开发交接
 
-目标是把 WinDesk 做成一套拥有独立工具生态的 AI 工作台。[README 版本路线](README.md#开发计划) 是排期依据。仓库为 Lxc-0813/WinDesk，交接前的 main 基线为 9309f3a（1.0）。本次工作树同时包含 1.1、1.2、2.0 的积累和暂停中的常驻执行原型。
+目标是把 WinDesk 做成一套拥有独立工具生态的 AI 工作台。[README 版本路线](../README.md#开发计划) 是排期依据。仓库为 Lxc-0813/WinDesk，交接前的 main 基线为 9309f3a（1.0）。本次工作树同时包含 1.1、1.2、2.0 的积累和暂停中的常驻执行原型。
 
 ## 先区分两个版本
 
@@ -12,7 +12,7 @@
 
 ## Windows 常驻服务 · 暂停中
 
-实现目标是 Mac 合盖、断网或关机后 Windows 继续执行，Mac 重新打开 WinDesk 后自动补齐进度。安装设计与人工验收步骤见 [RESIDENT.md](RESIDENT.md)。
+实现目标是 Mac 合盖、断网或关机后 Windows 继续执行，Mac 重新打开 WinDesk 后自动补齐进度。安装设计与人工验收步骤见 [resident.md](resident.md)。
 
 - [x] resident.py 使用 SQLite 队列、固定任务编号、快照版本和独立执行进程。SSH 只负责提交、同步和控制。
 - [x] desk.py 共享 App Server 会话处理，接入回答、补充、停止、写入冲突保护和丢失回执核对。

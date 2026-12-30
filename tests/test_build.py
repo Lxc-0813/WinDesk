@@ -3,11 +3,14 @@ import hashlib
 import json
 from pathlib import Path
 import plistlib
+import sys
 import tempfile
 import unittest
 from unittest import mock
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _paths  # noqa: F401
 import build
 
 

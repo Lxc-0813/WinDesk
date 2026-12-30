@@ -5,8 +5,11 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _paths  # noqa: F401
 import companion
 
 

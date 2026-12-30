@@ -36,24 +36,25 @@ jobs:
       - uses: actions/checkout@v4
       - name: Shell syntax checks
         run: |
-          /bin/zsh -n ssh.zsh
-          /bin/zsh -n install.zsh
-          /bin/sh -n install-resident-linux.sh
+          /bin/zsh -n scripts/ssh.zsh
+          /bin/zsh -n scripts/install.zsh
+          /bin/sh -n scripts/linux/install-resident-linux.sh
+          /bin/sh -n tests/integration.sh
       - name: Run Python unit and protocol tests
         run: |
-          /usr/bin/python3 test.py
-          /usr/bin/python3 test_build.py -v
-          /usr/bin/python3 test_resident.py
-          /usr/bin/python3 test_workbench.py -v
-          /usr/bin/python3 test_desktop.py -v
-          /usr/bin/python3 -m unittest discover -p "test_hosts.py" -v
-          /usr/bin/python3 -m unittest discover -p "test_files.py" -v
-          /usr/bin/python3 -m unittest discover -p "test_features.py" -v
-          /usr/bin/python3 -m unittest discover -p "test_ecosystem.py" -v
-          /usr/bin/python3 -m unittest discover -p "test_collab.py" -v
-          /usr/bin/python3 -m unittest discover -p "test_companion.py" -v
+          /usr/bin/python3 tests/test.py
+          /usr/bin/python3 tests/test_build.py -v
+          /usr/bin/python3 tests/test_resident.py
+          /usr/bin/python3 tests/test_workbench.py -v
+          /usr/bin/python3 tests/test_desktop.py -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_hosts.py" -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_files.py" -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_features.py" -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_ecosystem.py" -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_collab.py" -v
+          /usr/bin/python3 -m unittest discover -s tests -p "test_companion.py" -v
       - name: Run Swift integration tests
-        run: /bin/sh integration.sh
+        run: /bin/sh tests/integration.sh
 
   release-macos:
     needs: verify
@@ -68,6 +69,7 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
           INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          PYTHONPATH: scripts
         run: |
           set -euo pipefail
           DEFAULT_VERSION=$(/usr/bin/python3 -c 'import build; print(build.DEFAULT_VERSION)')
@@ -134,7 +136,7 @@ jobs:
           BUILD_NUMBER: ${{ steps.meta.outputs.build_number }}
           SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
         run: |
-          /usr/bin/python3 build.py --release \
+          /usr/bin/python3 scripts/build.py --release \
             --version "${VERSION}" \
             --build-number "${BUILD_NUMBER}" \
             --sign-identity "${SIGN_IDENTITY}" \
@@ -149,6 +151,7 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          PYTHONPATH: scripts
         run: |
           set -euo pipefail
           if [[ "${SIGN_MODE}" == "developer-id" && -n "${APPLE_ID}" && -n "${APPLE_APP_PASSWORD}" && -n "${APPLE_TEAM_ID}" ]]; then
@@ -247,7 +250,7 @@ jobs:
           cat > "${NOTES}" <<EOF
           ## WinDesk Preview ${VERSION} (macOS Apple Silicon)
 
-          - **平台要求**：macOS 15+，Apple Silicon (`arm64`)
+          - **平台要求**：macOS 15+，Apple Silicon (\`arm64\`)
           - **产物**：
             - \`WinDeskPreview-${VERSION}-macos-arm64.dmg\`：拖拽到 Applications 安装
             - \`WinDeskPreview-${VERSION}-macos-arm64.zip\`：直接解压使用 \`WinDesk Preview.app\`
@@ -266,17 +269,19 @@ jobs:
 
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" dist/* --clobber
-          else
-            EXTRA_ARGS=()
-            if [[ "${PRERELEASE}" == "true" ]]; then
-              EXTRA_ARGS+=(--prerelease)
-            fi
+          elif [[ "${PRERELEASE}" == "true" ]]; then
             gh release create "${TAG}" dist/* \
               --target "${GITHUB_SHA}" \
               --title "WinDesk Preview ${VERSION}" \
               --notes-file "${NOTES}" \
               --generate-notes \
-              "${EXTRA_ARGS[@]}"
+              --prerelease
+          else
+            gh release create "${TAG}" dist/* \
+              --target "${GITHUB_SHA}" \
+              --title "WinDesk Preview ${VERSION}" \
+              --notes-file "${NOTES}" \
+              --generate-notes
           fi
 
       - name: Cleanup temporary signing keychain

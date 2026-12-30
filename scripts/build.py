@@ -16,8 +16,14 @@ import tempfile
 import time
 import zipfile
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / ".build"
+MACOS_DIR = ROOT / "macos"
+BACKEND_DIR = ROOT / "backend"
+SCRIPTS_DIR = ROOT / "scripts"
+WIN_SCRIPTS_DIR = SCRIPTS_DIR / "windows"
+ASSETS_DIR = ROOT / "assets"
+DOCS_DIR = ROOT / "docs"
 DEFAULT_VERSION = "3.0.1"
 DEFAULT_BUILD = "7"
 
@@ -147,11 +153,15 @@ def build(
         "governance.py", "ecosystem.py", "automation.py", "memory.py",
         "project_io.py", "workbench.py", "agents.py", "orchestrator.py", "companion.py",
         "desktop_ipc.py", "desktop_win32.py", "desktop_browser.py",
-        "desktop_service.py", "desktop_agent.py", "desktop-relay.ps1",
-        "remote-helper.py", "remote-helper.ps1", "route.ps1",
-        "resident-relay.ps1", "ssh.zsh", "AppIcon.icns",
+        "desktop_service.py", "desktop_agent.py", "remote-helper.py",
     ):
-        shutil.copyfile(ROOT / name, resources / name)
+        shutil.copyfile(BACKEND_DIR / name, resources / name)
+    for name in (
+        "desktop-relay.ps1", "remote-helper.ps1", "route.ps1", "resident-relay.ps1",
+    ):
+        shutil.copyfile(WIN_SCRIPTS_DIR / name, resources / name)
+    shutil.copyfile(SCRIPTS_DIR / "ssh.zsh", resources / "ssh.zsh")
+    shutil.copyfile(ASSETS_DIR / "AppIcon.icns", resources / "AppIcon.icns")
     web_src = ROOT / "mobile" / "web"
     if web_src.is_dir():
         shutil.copytree(web_src, resources / "mobile" / "web")
@@ -180,9 +190,10 @@ def build(
     if optimize:
         swift_cmd.append("-O")
     swift_cmd.extend([
-        "Core.swift", "Chat.swift", "WorkbenchViews.swift", "Main.swift",
-        "-o", str(binary),
+        str(MACOS_DIR / name)
+        for name in ("Core.swift", "Chat.swift", "WorkbenchViews.swift", "Main.swift")
     ])
+    swift_cmd.extend(["-o", str(binary)])
     subprocess.run(swift_cmd, cwd=ROOT, check=True)
     if sign_identity == "-":
         subprocess.run(["codesign", "--force", "--sign", "-", str(app)], check=True)
@@ -203,13 +214,17 @@ def build(
         for name in (
             "desk.py", "common.py", "automation.py", "resident.py", "governance.py",
             "desktop_ipc.py", "desktop_win32.py", "desktop_browser.py",
-            "desktop_service.py", "desktop_agent.py", "desktop-relay.ps1",
-            "install-resident.ps1", "install-desktop-agent.ps1",
-            "RESIDENT.md", "DESKTOP_AGENT.md",
+            "desktop_service.py", "desktop_agent.py",
         ):
-            worker.write(ROOT / name, name)
+            worker.write(BACKEND_DIR / name, name)
+        for name in (
+            "desktop-relay.ps1", "install-resident.ps1", "install-desktop-agent.ps1",
+        ):
+            worker.write(WIN_SCRIPTS_DIR / name, name)
+        worker.write(DOCS_DIR / "resident.md", "RESIDENT.md")
+        worker.write(DOCS_DIR / "desktop-agent.md", "DESKTOP_AGENT.md")
     raw = archive.read_bytes()
-    header = (ROOT / "install.zsh").read_text(encoding="utf-8").replace("\r\n", "\n")
+    header = (SCRIPTS_DIR / "install.zsh").read_text(encoding="utf-8").replace("\r\n", "\n")
     header = header.replace("@@VERSION@@", display_version).replace(
         "@@HASH@@", hashlib.sha256(raw).hexdigest()
     )

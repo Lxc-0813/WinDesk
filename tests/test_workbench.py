@@ -11,6 +11,8 @@ import unittest
 import urllib.request
 import urllib.error
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _paths
 import macenv
 import project_io
 import workbench
@@ -26,15 +28,15 @@ class Panels(unittest.TestCase):
         for folder in (self.project, self.remote):
             folder.mkdir()
         for name in 'desk workbench project_io automation companion common hosts macenv memory ecosystem desktop_ipc desktop_win32 desktop_browser desktop_service desktop_agent'.split():
-            shutil.copy(name+'.py',h)
-        shutil.copy('host.example.json',h/'host.json')
+            shutil.copy(_paths.BACKEND / (name+'.py'), h)
+        shutil.copy(_paths.ROOT / 'host.example.json', h/'host.json')
         self.primary=json.loads((h/'host.json').read_bytes())
         self.env=dict(HOME=str(h),PATH='/bin:/usr/bin')
         # Test the exact SSH byte stream and loader, substituting the remote root on this Mac.
         (h/'ssh.zsh').write_text("""[[ "$1" == fs-op ]] || exit 1
 exec /usr/bin/python3 -I -c 'import sys,base64;exec(base64.b64decode(sys.stdin.buffer.readline()))'
 """)
-        (h/'project_io.py').write_text(Path('project_io.py').read_text().replace(
+        (h/'project_io.py').write_text((_paths.BACKEND / 'project_io.py').read_text(encoding='utf-8').replace(
             "raw = Path(a['base'])", "raw = Path.home() / '远端'"))
 
     def call(self, section, action, remote=False, expect_error=False, **fields):

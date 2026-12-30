@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
-cd "$(pwd -P)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+cd "$ROOT"
 mkdir -p .build
 d=$(mktemp -d "$PWD/.build/client.XXXXXXXX")
 worker=""
@@ -14,7 +15,7 @@ cleanup() {
 trap cleanup EXIT
 app="$d/Test.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
-cp desk.py workbench.py project_io.py macenv.py common.py hosts.py files_git.py governance.py ecosystem.py automation.py memory.py agents.py orchestrator.py companion.py "$app/Resources/"
+cp backend/desk.py backend/workbench.py backend/project_io.py backend/macenv.py backend/common.py backend/hosts.py backend/files_git.py backend/governance.py backend/ecosystem.py backend/automation.py backend/memory.py backend/agents.py backend/orchestrator.py backend/companion.py "$app/Resources/"
 if [ ! -x /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex ]; then
 cat > "$d/mock-codex" <<'MOCKCODEX'
 #!/usr/bin/python3
@@ -74,10 +75,10 @@ p.write_text(txt.replace(old, f"CLI = Path({mock!r})", 1))
 ' "$app/Resources/macenv.py" "$d/mock-codex"
 fi
 cp host.example.json "$app/Resources/host.json"
-cp mock.py "$app/Resources/mock.py"
+cp tests/mock.py "$app/Resources/mock.py"
 echo 'exec /usr/bin/python3 -I "${0:h}/mock.py"' > "$app/Resources/ssh.zsh"
 mkdir "$d/worker"
-cp desk.py common.py resident.py governance.py desktop_ipc.py desktop_win32.py desktop_browser.py desktop_service.py desktop_agent.py desktop-relay.ps1 mock.py "$d/worker/"
+cp backend/desk.py backend/common.py backend/resident.py backend/governance.py backend/desktop_ipc.py backend/desktop_win32.py backend/desktop_browser.py backend/desktop_service.py backend/desktop_agent.py scripts/windows/desktop-relay.ps1 tests/mock.py "$d/worker/"
 cp host.example.json "$d/worker/host.json"
 cp "$app/Resources/ssh.zsh" "$d/worker/"
 cat > "$app/Resources/ssh.zsh" <<'RELAY'
@@ -206,5 +207,5 @@ import AppKit
     }
 }
 SWIFT
-swiftc -DTESTING -swift-version 5 -parse-as-library -module-cache-path "$PWD/.build/module-cache" Core.swift "$d/Test.swift" -o "$app/MacOS/Test"
+swiftc -DTESTING -swift-version 5 -parse-as-library -module-cache-path "$PWD/.build/module-cache" macos/Core.swift "$d/Test.swift" -o "$app/MacOS/Test"
 HOME="$d" "$app/MacOS/Test"

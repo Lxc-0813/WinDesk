@@ -6,7 +6,7 @@ WinDesk 是一个原生 macOS 客户端（Apple Silicon，macOS 15+）。左侧�
 
 [快速开始](#快速开始) · [核心能力](#核心能力) · [项目文档](#项目文档) · [测试](#测试) · [开发计划](#开发计划)
 
-![WinDesk 界面示例，左侧项目列表，右侧显示一次 Windows 导出测试排查过程](preview.png)
+![WinDesk 界面示例，左侧项目列表，右侧显示一次 Windows 导出测试排查过程](assets/preview.png)
 
 *界面预览使用模拟对话和虚构主机名。项目文件保留在 Windows 上。*
 
@@ -46,7 +46,7 @@ make build
 .build/InstallWinDeskPreview.command
 ```
 
-安装器仅写入 `~/Applications/WinDesk Preview.app`。也可用 `python3 build.py --config /path/to/host.local.json` 指定仓库外配对文件。
+安装器仅写入 `~/Applications/WinDesk Preview.app`。也可用 `python3 scripts/build.py --config /path/to/host.local.json` 指定仓库外配对文件。
 
 ### 3. 只读验证
 
@@ -63,9 +63,9 @@ make build
 | [docs/mac-mode.md](docs/mac-mode.md) | 本机 Mac 与远程 Windows 对比、CC Switch 路由配置与账号隔离 |
 | [docs/workbench.md](docs/workbench.md) | 预览分支说明、工作台能力与限制、1.1 交互控制与 1.2 断线续聊 |
 | [docs/architecture.md](docs/architecture.md) | 运行原理、模块文件职责、使用边界与测试覆盖 |
-| [RESIDENT.md](RESIDENT.md) | Windows 常驻服务安装与真机验收 |
-| [DESKTOP_AGENT.md](DESKTOP_AGENT.md) | Session 0 / Session 1 远程桌面代理与 Computer Use 部署 |
-| [HANDOFF.md](HANDOFF.md) | 合并前的开发交接、历史版本脉络与协作边界 |
+| [docs/resident.md](docs/resident.md) | Windows 常驻服务安装与真机验收 |
+| [docs/desktop-agent.md](docs/desktop-agent.md) | Session 0 / Session 1 远程桌面代理与 Computer Use 部署 |
+| [docs/handoff.md](docs/handoff.md) | 合并前的开发交接、历史版本脉络与协作边界 |
 
 ## 测试
 
@@ -77,7 +77,7 @@ make test
 
 ## 开发计划
 
-本预览版的已接入范围见 [工作台能力与限制](docs/workbench.md#工作台能力与限制)，原合并版本的历史计划保存在 [开发交接](HANDOFF.md)。下列功能仍待实现或验收：
+本预览版的已接入范围见 [工作台能力与限制](docs/workbench.md#工作台能力与限制)，原合并版本的历史计划保存在 [开发交接](docs/handoff.md)。下列功能仍待实现或验收：
 
 - Windows 真机常驻与合盖后恢复，Linux 主机及多机联调。
 - 分块传输、进度、取消与大文件断点续传。
