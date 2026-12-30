@@ -66,6 +66,17 @@ make build
 
 展开命令，检查退出码和目录。接着在同一对话里询问上一轮返回的目录，再点击「同步历史」确认可以重新打开会话。真实对话会消耗 Windows 端配置的 API 额度。
 
+## 5. 通过 CI 构建 macOS 发布包
+
+仓库提供 [.github/workflows/release.yml](../.github/workflows/release.yml) 自动构建未配对的 Apple Silicon（`arm64`）macOS Release 产物：
+
+- **触发方式**：推送 `v*` 标签自动构建并发布 GitHub Release（含 `-` 的预发布版本自动标记为 prerelease）；也可在 GitHub Actions 中手动触发 `Release macOS`（`workflow_dispatch`），选择仅上传 workflow artifacts 或同时发布 Release。
+- **构建产物**：`WinDeskPreview-<ver>-macos-arm64.dmg`、`WinDeskPreview-<ver>-macos-arm64.zip`、`InstallWinDeskPreview-<ver>-macos-arm64.command`、`WinDeskPreview-<ver>-Resident.zip` 以及 `SHA256SUMS.txt`。
+- **配对说明**：CI 产物使用 `host.example.json` 模板，不包含任何个人主机信息。安装后可在「工作台 → 主机管理」导入配对文件，或按第 2–3 节用 `host.local.json` 在本地重新构建。
+- **签名与公证（可选）**：未配置 Secrets 时使用 ad-hoc 签名；如需 Developer ID 签名与 Apple 公证，可在仓库 Secrets 中配置：
+  - 签名：`MACOS_CERTIFICATE_BASE64`、`MACOS_CERTIFICATE_PASSWORD`、`MACOS_SIGN_IDENTITY`
+  - 公证：`APPLE_ID`、`APPLE_APP_PASSWORD`、`APPLE_TEAM_ID`
+
 延伸阅读：
 
 - [本机 Mac 模式与路由隔离](mac-mode.md)

@@ -1,0 +1,285 @@
+name: Release macOS
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version override (e.g. 3.0.2 or 3.1.0-preview.1); leave empty for dev snapshot'
+        required: false
+        default: ''
+        type: string
+      prerelease:
+        description: 'Mark GitHub Release as prerelease (used when publish_release is true)'
+        required: false
+        default: true
+        type: boolean
+      publish_release:
+        description: 'Publish artifacts to a GitHub Release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-macos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell syntax checks
+        run: |
+          /bin/zsh -n ssh.zsh
+          /bin/zsh -n install.zsh
+          /bin/sh -n install-resident-linux.sh
+      - name: Run Python unit and protocol tests
+        run: |
+          /usr/bin/python3 test.py
+          /usr/bin/python3 test_build.py -v
+          /usr/bin/python3 test_resident.py
+          /usr/bin/python3 test_workbench.py -v
+          /usr/bin/python3 test_desktop.py -v
+          /usr/bin/python3 -m unittest discover -p "test_hosts.py" -v
+          /usr/bin/python3 -m unittest discover -p "test_files.py" -v
+          /usr/bin/python3 -m unittest discover -p "test_features.py" -v
+          /usr/bin/python3 -m unittest discover -p "test_ecosystem.py" -v
+          /usr/bin/python3 -m unittest discover -p "test_collab.py" -v
+          /usr/bin/python3 -m unittest discover -p "test_companion.py" -v
+      - name: Run Swift integration tests
+        run: /bin/sh integration.sh
+
+  release-macos:
+    needs: verify
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve release metadata
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+        run: |
+          set -euo pipefail
+          DEFAULT_VERSION=$(/usr/bin/python3 -c 'import build; print(build.DEFAULT_VERSION)')
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+            PUBLISH="true"
+            if [[ "${VERSION}" == *-* ]]; then
+              PRERELEASE="true"
+            else
+              PRERELEASE="false"
+            fi
+          else
+            if [[ -n "${INPUT_VERSION}" ]]; then
+              VERSION="${INPUT_VERSION#v}"
+              TAG="v${VERSION}"
+            else
+              SHORT_SHA="${GITHUB_SHA:0:7}"
+              VERSION="${DEFAULT_VERSION}-dev.${SHORT_SHA}"
+              TAG="v${VERSION}"
+            fi
+            PUBLISH="${INPUT_PUBLISH_RELEASE:-false}"
+            PRERELEASE="${INPUT_PRERELEASE:-true}"
+          fi
+          /usr/bin/python3 -c 'import build, sys; build.normalize_version(sys.argv[1])' "${VERSION}"
+          {
+            echo "version=${VERSION}"
+            echo "tag=${TAG}"
+            echo "publish=${PUBLISH}"
+            echo "prerelease=${PRERELEASE}"
+            echo "build_number=${GITHUB_RUN_NUMBER}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Configure optional Developer ID signing
+        id: signing
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${MACOS_CERTIFICATE_BASE64}" && -n "${MACOS_CERTIFICATE_PASSWORD}" && -n "${MACOS_SIGN_IDENTITY}" ]]; then
+            KEYCHAIN="${RUNNER_TEMP}/windesk-signing.keychain-db"
+            CERT_PATH="${RUNNER_TEMP}/cert.p12"
+            KEYCHAIN_PWD=$(/usr/bin/python3 -c 'import secrets; print(secrets.token_hex(24))')
+            printf '%s' "${MACOS_CERTIFICATE_BASE64}" | /usr/bin/base64 -D > "${CERT_PATH}"
+            security create-keychain -p "${KEYCHAIN_PWD}" "${KEYCHAIN}"
+            security set-keychain-settings -lut 21600 "${KEYCHAIN}"
+            security unlock-keychain -p "${KEYCHAIN_PWD}" "${KEYCHAIN}"
+            security import "${CERT_PATH}" -k "${KEYCHAIN}" -P "${MACOS_CERTIFICATE_PASSWORD}" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PWD}" "${KEYCHAIN}"
+            security list-keychains -d user -s "${KEYCHAIN}" login.keychain-db
+            rm -f "${CERT_PATH}"
+            echo "identity=${MACOS_SIGN_IDENTITY}" >> "${GITHUB_OUTPUT}"
+            echo "mode=developer-id" >> "${GITHUB_OUTPUT}"
+          else
+            echo "identity=-" >> "${GITHUB_OUTPUT}"
+            echo "mode=ad-hoc" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Build macOS release artifacts
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          BUILD_NUMBER: ${{ steps.meta.outputs.build_number }}
+          SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
+        run: |
+          /usr/bin/python3 build.py --release \
+            --version "${VERSION}" \
+            --build-number "${BUILD_NUMBER}" \
+            --sign-identity "${SIGN_IDENTITY}" \
+            --dmg \
+            --out-dir dist
+
+      - name: Optional Apple notarization and stapling
+        id: notarize
+        env:
+          SIGN_MODE: ${{ steps.signing.outputs.mode }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          if [[ "${SIGN_MODE}" == "developer-id" && -n "${APPLE_ID}" && -n "${APPLE_APP_PASSWORD}" && -n "${APPLE_TEAM_ID}" ]]; then
+            DMG="dist/WinDeskPreview-${VERSION}-macos-arm64.dmg"
+            xcrun notarytool submit "${DMG}" \
+              --apple-id "${APPLE_ID}" \
+              --password "${APPLE_APP_PASSWORD}" \
+              --team-id "${APPLE_TEAM_ID}" \
+              --wait
+            xcrun stapler staple "${DMG}"
+            /usr/bin/python3 -c '
+          from pathlib import Path
+          import build
+          dist = Path("dist")
+          files = [p for p in sorted(dist.iterdir()) if p.is_file() and p.name != "SHA256SUMS.txt"]
+          build.write_checksums(files, dist / "SHA256SUMS.txt")
+          '
+            echo "notarized=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "notarized=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Verify release artifacts
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          ZIP="dist/WinDeskPreview-${VERSION}-macos-arm64.zip"
+          DMG="dist/WinDeskPreview-${VERSION}-macos-arm64.dmg"
+          INSTALLER="dist/InstallWinDeskPreview-${VERSION}-macos-arm64.command"
+          RESIDENT="dist/WinDeskPreview-${VERSION}-Resident.zip"
+
+          mkdir -p "${RUNNER_TEMP}/verify-zip" "${RUNNER_TEMP}/verify-dmg"
+          ditto -x -k "${ZIP}" "${RUNNER_TEMP}/verify-zip"
+          APP="${RUNNER_TEMP}/verify-zip/WinDesk Preview.app"
+          codesign --verify --strict --deep "${APP}"
+          test "$(lipo -archs "${APP}/Contents/MacOS/WinDeskPreview")" = "arm64"
+
+          /usr/bin/python3 - "${APP}" "${VERSION}" <<'PY'
+          import json, plistlib, sys
+          from pathlib import Path
+          app = Path(sys.argv[1])
+          version = sys.argv[2]
+          info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+          assert info["CFBundleIdentifier"] == "local.winworker.windesk.preview", info
+          assert info["CFBundleGetInfoString"] == f"WinDesk Preview {version}", info
+          host = json.loads((app / "Contents/Resources/host.json").read_text(encoding="utf-8"))
+          assert "SHA256:REPLACE_WITH_" in host["host_fingerprint"], host
+          assert "SHA256:REPLACE_WITH_" in host["mac_fingerprint"], host
+          PY
+
+          cleanup_dmg() { hdiutil detach "${RUNNER_TEMP}/verify-dmg" >/dev/null 2>&1 || true; }
+          trap cleanup_dmg EXIT
+          hdiutil attach -nobrowse -readonly -mountpoint "${RUNNER_TEMP}/verify-dmg" "${DMG}"
+          test -d "${RUNNER_TEMP}/verify-dmg/WinDesk Preview.app"
+          test -L "${RUNNER_TEMP}/verify-dmg/Applications"
+          codesign --verify --strict --deep "${RUNNER_TEMP}/verify-dmg/WinDesk Preview.app"
+          cleanup_dmg
+          trap - EXIT
+
+          test -x "${INSTALLER}"
+          /usr/bin/awk '/^__WINDESK_BUNDLE__$/ {exit} {print}' "${INSTALLER}" | /bin/zsh -n
+          ZIP_SHA=$(shasum -a 256 "${ZIP}" | awk '{print $1}')
+          grep -q "${ZIP_SHA}" "${INSTALLER}"
+
+          /usr/bin/python3 - "${RESIDENT}" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names = set(z.namelist())
+          for required in ("resident.py", "desktop_agent.py", "RESIDENT.md", "DESKTOP_AGENT.md"):
+              assert required in names, f"missing {required}"
+          PY
+
+          (cd dist && shasum -a 256 -c SHA256SUMS.txt)
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinDeskPreview-${{ steps.meta.outputs.version }}-macos-arm64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+          SIGN_MODE: ${{ steps.signing.outputs.mode }}
+          NOTARIZED: ${{ steps.notarize.outputs.notarized }}
+        run: |
+          set -euo pipefail
+          NOTES="${RUNNER_TEMP}/release-notes.md"
+          cat > "${NOTES}" <<EOF
+          ## WinDesk Preview ${VERSION} (macOS Apple Silicon)
+
+          - **平台要求**：macOS 15+，Apple Silicon (`arm64`)
+          - **产物**：
+            - \`WinDeskPreview-${VERSION}-macos-arm64.dmg\`：拖拽到 Applications 安装
+            - \`WinDeskPreview-${VERSION}-macos-arm64.zip\`：直接解压使用 \`WinDesk Preview.app\`
+            - \`InstallWinDeskPreview-${VERSION}-macos-arm64.command\`：带 SHA-256 校验与离线自检的安装脚本
+            - \`WinDeskPreview-${VERSION}-Resident.zip\`：可选 Windows 常驻服务与远程桌面代理包
+            - \`SHA256SUMS.txt\`：全部产物 SHA-256 校验值
+          - **配对说明**：CI 产物嵌入的是 \`host.example.json\` 模板，不包含任何个人主机信息。可在安装后进入「工作台 → 主机管理」导入配对文件，或按 \`docs/setup.md\` 本地配置 \`host.local.json\` 重新构建。
+          EOF
+          if [[ "${SIGN_MODE}" == "developer-id" && "${NOTARIZED}" == "true" ]]; then
+            echo "- **签名状态**：已使用 Developer ID 签名并完成 Apple 公证。" >> "${NOTES}"
+          elif [[ "${SIGN_MODE}" == "developer-id" ]]; then
+            echo "- **签名状态**：已使用 Developer ID 签名（未配置 Apple 公证）。" >> "${NOTES}"
+          else
+            echo "- **签名状态**：ad-hoc 本地签名（未公证）。首次打开如被 Gatekeeper 拦截，可执行：\`xattr -dr com.apple.quarantine \"/Applications/WinDesk Preview.app\"\`" >> "${NOTES}"
+          fi
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            EXTRA_ARGS=()
+            if [[ "${PRERELEASE}" == "true" ]]; then
+              EXTRA_ARGS+=(--prerelease)
+            fi
+            gh release create "${TAG}" dist/* \
+              --target "${GITHUB_SHA}" \
+              --title "WinDesk Preview ${VERSION}" \
+              --notes-file "${NOTES}" \
+              --generate-notes \
+              "${EXTRA_ARGS[@]}"
+          fi
+
+      - name: Cleanup temporary signing keychain
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/windesk-signing.keychain-db" "${RUNNER_TEMP}/cert.p12"

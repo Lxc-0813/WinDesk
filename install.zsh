@@ -6,7 +6,7 @@ umask 077
 dest="$HOME/Applications/WinDesk Preview.app"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/WinDesk.XXXXXXXX")"
 trap '/bin/rm -rf "$tmp"' EXIT
-print '正在验证 WinDesk Preview 3.0.1 …'
+print '正在验证 WinDesk Preview @@VERSION@@ …'
 /usr/bin/awk 'readnow {print} /^__WINDESK_BUNDLE__$/ {readnow=1}' "$0" | /usr/bin/base64 -D > "$tmp/WinDesk.zip"
 [[ "$(shasum -a 256 "$tmp/WinDesk.zip" | awk '{print $1}')" == '@@HASH@@' ]] || { print '安装包校验失败。';exit 1; }
 ditto -x -k "$tmp/WinDesk.zip" "$tmp"

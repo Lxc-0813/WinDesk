@@ -6,6 +6,7 @@ test:
 	mkdir -p .build
 	/bin/zsh -n ssh.zsh
 	/usr/bin/python3 test.py
+	/usr/bin/python3 test_build.py -v
 	/usr/bin/python3 test_resident.py
 	/usr/bin/python3 test_desktop.py -v
 	/usr/bin/python3 test_workbench.py -v

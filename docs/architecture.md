@@ -23,8 +23,8 @@
 | [resident.py](../resident.py) · [deploy-resident.py](../deploy-resident.py) · [resident-relay.ps1](../resident-relay.ps1) · [resident-setup.ps1](../resident-setup.ps1) · [install-resident.ps1](../install-resident.ps1) · [install-resident-linux.sh](../install-resident-linux.sh) · [remote-helper.ps1](../remote-helper.ps1) · [remote-helper.py](../remote-helper.py) | Windows/Linux 常驻执行服务与远端辅助脚本 |
 | [desktop_ipc.py](../desktop_ipc.py) · [desktop_service.py](../desktop_service.py) · [desktop_agent.py](../desktop_agent.py) · [desktop_win32.py](../desktop_win32.py) · [desktop_browser.py](../desktop_browser.py) · [desktop-relay.ps1](../desktop-relay.ps1) · [install-desktop-agent.ps1](../install-desktop-agent.ps1) | Session 0 后台服务、授权本地 IPC 与 Session 1 远程桌面代理 |
 | [mobile/web/index.html](../mobile/web/index.html) · [mobile/WinDeskMobile/Package.swift](../mobile/WinDeskMobile/Package.swift) | 本地只读移动预览页与 iOS Swift Package 客户端原型 |
-| [Makefile](../Makefile) · [build.py](../build.py) · [install.zsh](../install.zsh) · [host.example.json](../host.example.json) | 检查配置、编译、本地签名、打包与安装 |
-| [test.py](../test.py) · [test_mac.py](../test_mac.py) · [test_resident.py](../test_resident.py) · [test_desktop.py](../test_desktop.py) · [test_workbench.py](../test_workbench.py) · [test_hosts.py](../test_hosts.py) · [test_files.py](../test_files.py) · [test_features.py](../test_features.py) · [test_ecosystem.py](../test_ecosystem.py) · [test_collab.py](../test_collab.py) · [test_companion.py](../test_companion.py) · [mock.py](../mock.py) · [integration.sh](../integration.sh) | 离线协议/单元测试与 Swift 集成测试 |
+| [Makefile](../Makefile) · [build.py](../build.py) · [install.zsh](../install.zsh) · [host.example.json](../host.example.json) · [.github/workflows/release.yml](../.github/workflows/release.yml) | 检查配置、编译、签名、DMG/ZIP 发布打包与 CI 流程 |
+| [test.py](../test.py) · [test_build.py](../test_build.py) · [test_mac.py](../test_mac.py) · [test_resident.py](../test_resident.py) · [test_desktop.py](../test_desktop.py) · [test_workbench.py](../test_workbench.py) · [test_hosts.py](../test_hosts.py) · [test_files.py](../test_files.py) · [test_features.py](../test_features.py) · [test_ecosystem.py](../test_ecosystem.py) · [test_collab.py](../test_collab.py) · [test_companion.py](../test_companion.py) · [mock.py](../mock.py) · [integration.sh](../integration.sh) | 离线协议/单元测试与 Swift 集成测试 |
 
 ## 使用边界
 
@@ -43,6 +43,6 @@ make test
 
 - `test_mac.py` 启动真实 CLI，使用模拟的本机 Responses 服务检查认证隔离、断路保护、历史、续聊和草稿切换。
 - `test.py` 等离线测试覆盖目录浏览、中文消息、增量回复、续聊、历史读取、停止、写入冲突、丢失回执、重开应用、轮次错配、防重复发送、浏览器提示和配置校验。
-- `Makefile` 同时执行 `ssh.zsh` 语法检查、`test_resident.py`、`test_desktop.py`、`test_workbench.py`、`test_hosts.py`、`test_files.py`、`test_features.py`、`test_ecosystem.py`、`test_collab.py`、`test_companion.py` 和 `integration.sh`。
+- `Makefile` 同时执行 `ssh.zsh` 语法检查、`test_build.py`、`test_resident.py`、`test_desktop.py`、`test_workbench.py`、`test_hosts.py`、`test_files.py`、`test_features.py`、`test_ecosystem.py`、`test_collab.py`、`test_companion.py` 和 `integration.sh`。
 
 真实 SSH、模型供应商兼容性及 Windows 沙箱仍需按 [安装与配对指南](setup.md#4-验证第一条任务) 的只读步骤另行验证。
